@@ -25,23 +25,23 @@ const EMERALD = '#4df5a8';
 
 const CAPS = [
   4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
-  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1, 4
+  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1, 4, 6
 ];
-const ENDLESS_MODS = [1, 4, 5, 14];
+const ENDLESS_MODS = [1, 4, 5, 14, 26];
 const NULL_DEAD_MODS = [0, 12, 14, 23];
 
 const SYNERGIES = [
   { id: 'stormSwarm', a: 2, b: 3, name: 'STORM SWARM', desc: 'Slammer drones discharge Chain Arcs on impact', col: CYAN },
-  { id: 'sunbreaker', a: 1, b: 4, name: 'SUNBREAKER', desc: 'Piercing rails detonate every target they pass through', col: ACCENT },
+  { id: 'sunbreaker', a: 1, b: 4, name: 'SUNBREAKER', desc: 'Piercing rails detonate every target they pass through', col: ACCENT, aoe: true },
   { id: 'bladeTempest', a: 6, b: 11, name: 'BLADE TEMPEST', desc: 'Dashing flings Orbit Blades outward in a massive ring', col: VIOLET },
   { id: 'seekerArc', a: 2, b: 8, name: 'ARC BARRAGE', desc: 'Seeker missiles split into lightning arcs on hit', col: CYAN },
   { id: 'prismShatter', a: 0, b: 12, name: 'PRISM SHATTER', desc: 'Ricocheting bolts split into 2 angled prism shards', col: CYAN },
-  { id: 'eventHorizon', a: 9, b: 13, name: 'EVENT HORIZON', desc: 'Gravity Wells tether up to 3 foes & implode on collapse', col: VIOLET },
-  { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: ACCENT },
+  { id: 'eventHorizon', a: 9, b: 13, name: 'EVENT HORIZON', desc: 'Gravity Wells tether up to 3 foes & implode on collapse', col: VIOLET, aoe: true },
+  { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: ACCENT, aoe: true },
   { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: EMERALD },
   { id: 'thundercrest', a: 6, b: 2, name: 'THUNDERCREST', desc: 'Dashing unleashes a 5-way chain-lightning shock storm', col: '#5cf2ff' },
-  { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN },
-  { id: 'eclipsePyre', a: 24, b: 25, name: 'ECLIPSE PYRE', desc: 'RF expands +35% w/ -50% self-burn; Null Ray siphons & erupts 110px pyres', col: '#ff66b2' }
+  { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN, aoe: true },
+  { id: 'eclipsePyre', a: 24, b: 25, name: 'ECLIPSE PYRE', desc: 'RF expands +35% w/ -50% self-burn; Null Ray siphons & erupts 110px pyres', col: '#ff66b2', aoe: true }
 ];
 
 const CAPSTONES = [
@@ -52,7 +52,7 @@ const CAPSTONES = [
   { id: 'capCrit', mod: 10, lvl: 4, name: 'EXECUTION PROTOCOL', desc: 'Crits hit for 2.95x dmg & restore +2.5% Overdrive', col: EMERALD },
   { id: 'capRic', mod: 12, lvl: 4, name: 'MIRROR STORM', desc: 'Ricochets gain +30% dmg & +20% speed per bounce', col: CYAN },
   { id: 'capShield', mod: 15, lvl: 4, name: 'SOLAR BASTION', desc: '+50% shield regen & +18% weapon dmg while shielded', col: CYAN },
-  { id: 'capOver', mod: 21, lvl: 4, name: 'ETERNAL CORONA', desc: '+30% Overdrive weapon dmg & 2x faster nova pulses', col: ACCENT }
+  { id: 'capOver', mod: 21, lvl: 4, name: 'ETERNAL CORONA', desc: '+30% Overdrive weapon dmg & 2x faster nova pulses', col: ACCENT, aoe: true }
 ];
 
 const SHOT_KINDS = ['bolt', 'rail', 'flak', 'salvo', 'disc', 'torrent', 'mortar', 'missile'];
@@ -69,7 +69,7 @@ const WEAPONS = [
   { id: 'disc', name: 'Vortex Disc', col: VIOLET, dmgMult: 1.75, rateMult: 0.62, speed: 580, pierce: 1, bounces: 3, critBonus: 0, life: 2.4, rad: 13 },
   { id: 'torrent', name: 'Torrent', col: '#8be9ff', dmgMult: 0.45, rateMult: 2.25, speed: 960, pierce: 0, bounces: 0, critBonus: 0, life: 1.35, jitter: 0.075 },
   { id: 'arc', name: 'Arc Whip', col: '#5cf2ff', dmgMult: 1.65, rateMult: 1.04, speed: 1200, pierce: 0, bounces: 0, critBonus: 0.10, life: 0.2, range: 430 },
-  { id: 'mortar', name: 'Nova Mortar', col: '#ff8b3d', dmgMult: 2.15, rateMult: 0.56, speed: 520, pierce: 0, bounces: 0, critBonus: 0.05, life: 1.05, rad: 11, blastR: 108 }
+  { id: 'mortar', name: 'Nova Mortar', col: '#ff8b3d', aoe: true, dmgMult: 2.15, rateMult: 0.56, speed: 520, pierce: 0, bounces: 0, critBonus: 0.05, life: 1.05, rad: 11, blastR: 108 }
 ];
 
 const SHIPS = [
@@ -77,10 +77,10 @@ const SHIPS = [
   { id: 'specter', name: 'Specter', col: VIOLET, hull: 85, shield: 0, speedMult: 1.22, dashCdMult: 0.72, invAdd: 0.20, dmgTaken: 1, dmgMult: 1.05, critBonus: 0.18, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'bastion', name: 'Bastion', col: ACCENT, hull: 175, shield: 40, speedMult: 0.86, dashCdMult: 1.08, invAdd: 0, dmgTaken: 0.78, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 90, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'architect', name: 'Architect', col: EMERALD, hull: 115, shield: 0, speedMult: 0.96, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 0.88, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 2, bonusTurrets: 1, constructMult: 1.30, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
-  { id: 'firefly', name: 'Firefly', col: RED, hull: 120, shield: 0, speedMult: 1.14, dashCdMult: 0.86, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1.1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 55, extraBarrel: 0, autoTrail: true, dashBlast: 65, vampHeal: 0, dashArc: false, pdLaser: false },
-  { id: 'aegis', name: 'Aegis Prism', col: CYAN, hull: 95, shield: 75, speedMult: 1.04, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 2.0, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
+  { id: 'firefly', name: 'Firefly', col: RED, aoe: true, hull: 120, shield: 0, speedMult: 1.14, dashCdMult: 0.86, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1.1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 55, extraBarrel: 0, autoTrail: true, dashBlast: 65, vampHeal: 0, dashArc: false, pdLaser: false },
+  { id: 'aegis', name: 'Aegis Prism', col: CYAN, aoe: true, hull: 95, shield: 75, speedMult: 1.04, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 2.0, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'hyperion', name: 'Hyperion', col: '#ffd452', hull: 125, shield: 0, speedMult: 0.94, dashCdMult: 1.05, invAdd: 0, dmgTaken: 1, dmgMult: 1.20, critBonus: 0, overRate: 1.35, overDur: 2.0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 40, extraBarrel: 1, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
-  { id: 'valkyrie', name: 'Valkyrie', col: '#ff66b2', hull: 105, shield: 0, speedMult: 1.12, dashCdMult: 0.85, invAdd: 0.08, dmgTaken: 1, dmgMult: 1.05, critBonus: 0.08, overRate: 1.18, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 45, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 3, dashArc: true, pdLaser: false },
+  { id: 'valkyrie', name: 'Valkyrie', col: '#ff66b2', aoe: true, hull: 105, shield: 0, speedMult: 1.12, dashCdMult: 0.85, invAdd: 0.08, dmgTaken: 1, dmgMult: 1.05, critBonus: 0.08, overRate: 1.18, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 45, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 3, dashArc: true, pdLaser: false },
   { id: 'titan', name: 'Titan', col: '#63a4ff', hull: 210, shield: 60, speedMult: 0.82, dashCdMult: 1.15, invAdd: 0, dmgTaken: 0.70, dmgMult: 1.25, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1.25, ramDmg: 105, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: true }
 ];
 
@@ -256,6 +256,7 @@ class CoopRoom {
   curWeapon(p) { return WEAPONS[p.weaponId] || WEAPONS[0]; }
   curShip(p) { return SHIPS[p.shipId] || SHIPS[0]; }
   hasSyn(p, id) { return p.unlockedSyn.has(id); }
+  aoeMult(p) { return 1 + 0.10 * ((p && p.mods && p.mods[26]) || 0); }
 
   // Event prioritization: never drop high-priority banners, synergies, shockwaves, chords, or crit popups
   emit(ev) {
@@ -706,7 +707,7 @@ class CoopRoom {
     this.trails.push({
       owner: p.slot,
       x, y,
-      r: 36 + lvl * 5,
+      r: (36 + lvl * 5) * this.aoeMult(p),
       l: 2.1 + lvl * 0.35 + extraLife,
       maxL: 2.1 + lvl * 0.35 + extraLife,
       tick: 0,
@@ -720,6 +721,7 @@ class CoopRoom {
     const p = this.pilots[slot];
     if (!p || !p.connected || p.downed || p.cd > 0) return;
     const sh = this.curShip(p);
+    const am = this.aoeMult(p);
     const ix = p.input.ix, iy = p.input.iy;
     const a = (ix || iy) ? atan2(iy, ix) : p.aim;
     const ox = p.x, oy = p.y;
@@ -729,13 +731,15 @@ class CoopRoom {
     p.inv = 0.36 + sh.invAdd;
     p.cd = ((1.65 / (1 + p.mods[6] * 0.28)) * sh.dashCdMult * (sh.id === 'firefly' && p.overTimer > 0 ? 0.60 : 1)) / (p.mods[24] > 0 ? 1.35 : 1);
     this.sound(185, 0.22, 'sawtooth', 0.045, 920);
-    this.shockwave(p.x, p.y, p.mods[6] ? 215 : (sh.dashBlast > 0 ? 160 : 80), p.mods[6] ? VIOLET : (sh.dashBlast > 0 ? RED : ACCENT), 2.5);
+    this.shockwave(p.x, p.y, p.mods[6] ? 215 * am : (sh.dashBlast > 0 ? 160 * am : 80), p.mods[6] ? VIOLET : (sh.dashBlast > 0 ? RED : ACCENT), 2.5);
     if (p.mods[6]) {
-      for (const e of this.foes) if (e.h > 0 && dist(p, e) < 220) this.damage(e, 75 * p.mods[6], p, false, VIOLET);
+      const bnR = 220 * am;
+      for (const e of this.foes) if (e.h > 0 && dist(p, e) < bnR) this.damage(e, 75 * p.mods[6], p, false, VIOLET);
       this.burst(p.x, p.y, VIOLET, 20, 250);
     }
     if (sh.dashBlast > 0) {
-      for (const e of this.foes) if (e.h > 0 && dist(p, e) < 165) this.damage(e, sh.dashBlast, p, false, RED);
+      const dbR = 165 * am;
+      for (const e of this.foes) if (e.h > 0 && dist(p, e) < dbR) this.damage(e, sh.dashBlast, p, false, RED);
       this.burst(p.x, p.y, RED, 16, 210);
     }
     if (p.mods[16] > 0 || sh.autoTrail) {
@@ -747,11 +751,12 @@ class CoopRoom {
       const ownTrails = this.trails.filter(tr => tr.owner === p.slot);
       if (ownTrails.length) {
         const blastDmg = 65 + p.mods[16] * 25;
+        const cwR = 95 * am;
         for (const tr of ownTrails) {
-          this.shockwave(tr.x, tr.y, 95, ACCENT, 2.6, 0.3);
+          this.shockwave(tr.x, tr.y, cwR, ACCENT, 2.6, 0.3);
           this.burst(tr.x, tr.y, ACCENT, 8, 160);
           for (const e of this.foes) {
-            if (e.h > 0 && hypot(e.x - tr.x, e.y - tr.y) < 95 + e.r) {
+            if (e.h > 0 && hypot(e.x - tr.x, e.y - tr.y) < cwR + e.r) {
               this.damage(e, blastDmg, p, false, ACCENT, true);
             }
           }
@@ -766,10 +771,11 @@ class CoopRoom {
     }
     // Valkyrie innate slashing Dash Arc
     if (sh.dashArc) {
-      this.shockwave(p.x, p.y, 175, '#ff66b2', 3.0, 0.32);
+      const arcR = 175 * am;
+      this.shockwave(p.x, p.y, arcR, '#ff66b2', 3.0, 0.32);
       this.burst(p.x, p.y, '#ff66b2', 16, 220);
       for (const e of this.foes) {
-        if (e.h > 0 && dist(p, e) < 175 + e.r) {
+        if (e.h > 0 && dist(p, e) < arcR + e.r) {
           this.damage(e, 58 + this.wave * 3, p, false, '#ff66b2');
         }
       }
@@ -796,15 +802,16 @@ class CoopRoom {
     p.overTimer = 4.6 + p.mods[21] * 1.6 + this.curShip(p).overDur;
     p.overPulse = 1.2;
     p.inv = max(p.inv, 1.0);
-    this.shockwave(p.x, p.y, 440, ACCENT, 4.5, 0.52);
+    const am = this.aoeMult(p);
+    this.shockwave(p.x, p.y, 440 * am, ACCENT, 4.5, 0.52);
     this.burst(p.x, p.y, ACCENT, 36, 320, 3.2);
     this.chord([220, 330, 440, 660], 0.45, 'sawtooth', 0.05);
     this.haz = this.haz.filter(b => {
-      if (dist(p, b) < 420) { this.burst(b.x, b.y, ACCENT, 3, 90); return false; }
+      if (dist(p, b) < 420 * am) { this.burst(b.x, b.y, ACCENT, 3, 90); return false; }
       return true;
     });
     for (const e of this.foes) {
-      if (e.h > 0 && dist(p, e) < 380) this.damage(e, 110 + this.wave * 8, p, true, ACCENT);
+      if (e.h > 0 && dist(p, e) < 380 * am) this.damage(e, 110 + this.wave * 8, p, true, ACCENT);
     }
     this.say(`${p.name}   •   SOLAR OVERDRIVE ACTIVE`);
   }
@@ -967,7 +974,7 @@ class CoopRoom {
     }
 
     if (p.mods[4] > 0) {
-      const rad = 115 + p.mods[4] * 14;
+      const rad = (115 + p.mods[4] * 14) * this.aoeMult(p);
       this.shockwave(e.x, e.y, rad, ACCENT, 2.2, 0.28);
       this.burst(e.x, e.y, ACCENT, 12, 180);
       for (const f of this.foes) {
@@ -992,7 +999,7 @@ class CoopRoom {
         this.sound(340, 0.14, 'triangle', 0.05, 190);
         return;
       }
-      const empR = sh.id === 'aegis' ? 230 : 165;
+      const empR = (sh.id === 'aegis' ? 230 : 165) * this.aoeMult(p);
       p.sh = 0;
       p.inv = 0.7;
       if (sh.id === 'aegis' && p.overTimer <= 0) p.over = min(100, p.over + 25);
@@ -1170,13 +1177,17 @@ class CoopRoom {
       const wp = this.curWeapon(p);
 
       const nullSpd = p.mods[24] > 0 ? 1.35 : 1;
+      const am = this.aoeMult(p);
       if (p.overTimer > 0) {
         p.overTimer -= dt;
         if (p.mods[21] > 0 && (p.overPulse -= dt) <= 0) {
-          p.overPulse = (p.mods[21] >= 4 ? 0.6 : 1.2) / nullSpd;
-          this.shockwave(p.x, p.y, 250, ACCENT, 3, 0.36);
+          const eternalCap = p.mods[21] >= 4;
+          p.overPulse = (eternalCap ? 0.6 : 1.2) / nullSpd;
+          const pulseR = (eternalCap ? 290 : 250) * am;
+          const pulseDmg = (55 + p.mods[21] * 22) * (eternalCap ? 1.55 : 1);
+          this.shockwave(p.x, p.y, pulseR, ACCENT, eternalCap ? 3.5 : 3, 0.36);
           for (const e of this.foes) {
-            if (e.h > 0 && dist(p, e) < 250) this.damage(e, 55 + p.mods[21] * 22, p, false, ACCENT, true);
+            if (e.h > 0 && dist(p, e) < pulseR) this.damage(e, pulseDmg, p, false, ACCENT, true);
           }
           this.sound(320, 0.14, 'triangle', 0.04, 540);
         }
@@ -1331,7 +1342,7 @@ class CoopRoom {
           this.sound(p.overTimer > 0 ? 780 : 660, 0.08, 'sawtooth', 0.032, 310);
         } else if (wp.id === 'mortar') {
           const count = 1 + spread + extraB;
-          const blastR = wp.blastR + p.mods[1] * 18;
+          const blastR = (wp.blastR + p.mods[1] * 18) * am;
           for (let j = 0; j < count; j++) {
             const ang = p.aim + (j - (count - 1) / 2) * 0.20;
             this.fireShot(p, ang, false, dmgMult * wp.dmgMult, {
@@ -1437,10 +1448,11 @@ class CoopRoom {
             if (p.sh > 0 || p.h > 1.01) {
               const rfLv = max(1, p.mods[25]);
               const pyreDmg = (10 + rfLv * 7 + (p.max + p.maxSh) * (0.045 + 0.022 * rfLv)) * 6 * (p.overTimer > 0 ? 1.25 : 1);
-              this.shockwave(best.x, best.y, 110, '#ff66b2', 2.6, 0.28);
+              const epR = 110 * am;
+              this.shockwave(best.x, best.y, epR, '#ff66b2', 2.6, 0.28);
               this.burst(best.x, best.y, '#ff6d28', 10, 175);
               for (const f of this.foes) {
-                if (f.h > 0 && dist(best, f) < 110 + f.r) this.damage(f, pyreDmg, p, false, '#ff66b2', true);
+                if (f.h > 0 && dist(best, f) < epR + f.r) this.damage(f, pyreDmg, p, false, '#ff66b2', true);
               }
             }
           }
@@ -1468,12 +1480,13 @@ class CoopRoom {
           if (cnt > bestScore) { bestScore = cnt; best = e; }
         }
         if (best) {
+          const wellR = (120 + p.mods[13] * 18) * am;
           this.wells.push({
             owner: p.slot, x: best.x, y: best.y,
-            r: 120 + p.mods[13] * 18, l: 3.4 + p.mods[13] * 0.4, maxL: 3.4 + p.mods[13] * 0.4,
+            r: wellR, l: 3.4 + p.mods[13] * 0.4, maxL: 3.4 + p.mods[13] * 0.4,
             tick: 0, dmg: 20 + p.mods[13] * 12, tethers: []
           });
-          this.shockwave(best.x, best.y, 120 + p.mods[13] * 18, VIOLET, 2.5, 0.4);
+          this.shockwave(best.x, best.y, wellR, VIOLET, 2.5, 0.4);
           this.sound(140, 0.28, 'sine', 0.045, 70);
         }
       }
@@ -1488,7 +1501,7 @@ class CoopRoom {
             owner: p.slot,
             x: clamp(p.x + cos(ma) * 32, 34, 1246),
             y: clamp(p.y + sin(ma) * 32, 96, 636),
-            l: 12, arm: 0.35, r: 135, dmg: (85 + p.mods[20] * 34) * sh.constructMult
+            l: 12, arm: 0.35, r: 135 * am, dmg: (85 + p.mods[20] * 34) * sh.constructMult
           });
           this.sound(280, 0.08, 'triangle', 0.025, 420);
         }
@@ -1497,7 +1510,7 @@ class CoopRoom {
       // Cryo Halo (synced radius 160 + 24*lvl; +35% & frost-nova pulse with SOLAR FORTRESS while shielded!)
       if (p.mods[17] > 0) {
         const sfActive = this.hasSyn(p, 'solarFortress') && p.sh > 0;
-        const haloR = (160 + p.mods[17] * 24) * (sfActive ? 1.35 : 1);
+        const haloR = (160 + p.mods[17] * 24) * (sfActive ? 1.35 : 1) * am;
         for (const e of this.foes) {
           if (e.h > 0 && dist(p, e) < haloR + e.r) {
             e.slow = max(e.slow, sfActive ? 0.45 : 0.25);
@@ -1536,7 +1549,7 @@ class CoopRoom {
           p.rfTick = (p.rfTick || 0) - dt;
           if (p.rfTick <= 0) {
             p.rfTick = 1 / 6;
-            const rfR = (145 + rfLv * 22) * (epActive ? 1.35 : 1);
+            const rfR = (145 + rfLv * 22) * (epActive ? 1.35 : 1) * am;
             const poolScale = (p.max + p.maxSh) * (0.045 + 0.022 * rfLv);
             const tickDmg = (10 + rfLv * 7 + poolScale) * (p.overTimer > 0 ? 1.25 : 1);
             const burnCol = epActive ? '#ff66b2' : '#ff6d28';
@@ -2115,9 +2128,10 @@ class CoopRoom {
           this.burst(b.x, b.y, b.col || (b.homing ? ACCENT : CYAN), 4, 110);
 
           if (this.hasSyn(owner, 'sunbreaker') && (owner.mods[1] > 0 || (b.pierce || 0) > 0) && !b.homing) {
-            this.shockwave(e.x, e.y, 76, ACCENT, 2, 0.22);
+            const sbR = 76 * this.aoeMult(owner);
+            this.shockwave(e.x, e.y, sbR, ACCENT, 2, 0.22);
             for (const f of this.foes) {
-              if (f !== e && f.h > 0 && dist(e, f) < 76) this.damage(f, dmg * 0.65, owner, false, ACCENT, true);
+              if (f !== e && f.h > 0 && dist(e, f) < sbR) this.damage(f, dmg * 0.65, owner, false, ACCENT, true);
             }
           }
           if (b.homing && this.hasSyn(owner, 'seekerArc')) {
@@ -2255,7 +2269,7 @@ class CoopRoom {
         syn: Array.from(p.unlockedSyn),
         caps: Array.from(p.unlockedCaps),
         // Only send full mods + draft choices for the owning pilot (or compact mod counts for wingman rendering)
-        m11: p.mods[11], m17: p.mods[17], m21: p.mods[21], m25: p.mods[25],
+        m11: p.mods[11], m17: p.mods[17], m21: p.mods[21], m25: p.mods[25], m26: p.mods[26],
         mods: p.slot === forSlot ? p.mods : undefined,
         draft: (this.mode === 'draft' && p.slot === forSlot) ? {
           kind: p.draftKind,
