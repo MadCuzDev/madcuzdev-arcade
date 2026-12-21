@@ -6528,36 +6528,37 @@
         tag('COUNTER-TACTICS', 534, 548, emerald, 'left', 11);
         wrapTxt(f.counter, 534, 572, 642, 21, 14, '#cfe6dc', 500);
       } else {
-        // TAB 4: SYSTEMS & FIELD GUIDE
+        // TAB 5: SYSTEMS & FIELD GUIDE
         // Left Column: Controls & Ship Systems
         box(80, 118, 548, 520, '#0c1426', 14, '#ffffff22', 1.2);
-        tag('FLIGHT & COMBAT CONTROLS', 104, 144, cyan, 'left', 12);
+        tag('FLIGHT & COMBAT CONTROLS', 104, 142, cyan, 'left', 12);
 
         const ctrls = [
           ['WASD', 'Fly interceptor'], ['LMB / J / E', 'Fire / Auto-Fire'],
           ['SPACE / RMB', 'Phase Dash (i-frames)'], ['Q', 'Solar Overdrive (100%)'],
-          ['1 / 2 / 3', 'Pick draft choice'], ['SHIFT+1/2/3', 'Banish Mod (3/run)'],
+          ['1 / 2 / 3', 'Pick draft choice'], ['R / S', 'Reroll / Skip Gear'],
+          ['SHIFT+1/2/3', 'Free Banish (3/run)'], ['X', 'Banish All & Skip (∞)'],
           ['C', 'Open / close Codex'], ['ESC / M / F', 'Pause / Sound / Screen']
         ];
         ctrls.forEach(([key, desc], i) => {
-          const cx = 104 + (i % 2) * 256, cy = 172 + floor(i / 2) * 30;
-          tag(key, cx, cy, accent, 'left', 12);
-          txt(desc, cx + 98, cy, 13, '#dce6f7', 'left', 500);
+          const cx = 104 + (i % 2) * 256, cy = 166 + floor(i / 2) * 25;
+          tag(key, cx, cy, accent, 'left', 11.5);
+          txt(desc, cx + 96, cy, 12.5, '#dce6f7', 'left', 500);
         });
 
-        line(104, 298, 604, 298, '#ffffff16', 1);
-        tag('GEAR DRAFT & CORE SYSTEMS', 104, 320, accent, 'left', 12);
+        line(104, 294, 604, 294, '#ffffff16', 1);
+        tag('GEAR DRAFT & CORE SYSTEMS', 104, 314, accent, 'left', 12);
 
         const specs = [
-          ['Weapon → Ship → Mods', 'Breach 01 offers your Weapon, Breach 02 offers your Ship Hull (either can be skipped directly to the next tier), and Breach 03+ drafts stackable Mods.', cyan],
-          ['Mid-Run Gear Swapping', 'On any Mod draft screen, click Swap Weapon or Swap Ship at the bottom to trade that upgrade for new hardware. All accumulated mods carry over.', emerald],
-          ['Online 2P Co-op & Revives', 'Create or join a 4-letter Room Code for server-synced 2-player co-op. Each pilot builds their own loadout; fly inside a downed wingman\'s beacon to revive.', cyan],
-          ['Solar Overdrive (Q) & Chain', 'Overdrive charges on kills for Hyper-Fire + bullet clear. Rapid kills within 2.6s stack Chain up to ×25 (+10% score per stack).', accent]
+          ['Weapon → Ship → Mods', 'Breach 01 offers your Weapon and Breach 02 offers your Ship Hull—press S to skip either straight to the next tier. Breach 03+ drafts stackable Mods & Keystones.', cyan],
+          ['Banishes, Deck Thinning & Swaps', 'Use 3 free Shift+1/2/3 Banishes per run, or press X (unlimited) to Banish All 3 shown mods by forfeiting your pick. Swap Weapon/Ship anytime from Mod drafts.', emerald],
+          ['Online 2P Co-op & Revives', 'Create or join a 4-letter Room Code for 2-player co-op. Each pilot builds their own loadout; fly inside a downed wingman\'s beacon to revive.', cyan],
+          ['Solar Overdrive (Q) & Settings', 'Kills charge Overdrive (Hyper-Fire + bullet clear) and Chain up to ×25. Toggle Graphics, Volume, Shake, Auto-Fire, Damage #s & Unfocus Pause in Settings.', accent]
         ];
-        let sy = 346;
+        let sy = 338;
         specs.forEach(([head, body, col]) => {
-          txt(head, 104, sy, 13, col, 'left', 750);
-          sy = wrapTxt(body, 104, sy + 18, 500, 17.5, 12.5, '#cbd8ee', 500) + 9;
+          txt(head, 104, sy, 12.5, col, 'left', 750);
+          sy = wrapTxt(body, 104, sy + 16.5, 500, 16.5, 12, '#cbd8ee', 500) + 8;
         });
 
         // Right Column: Breach Modifiers & Progression
@@ -6581,7 +6582,7 @@
         box(676, 568, 500, 52, '#101a30', 10, '#ffffff18', 1);
         if (inRun) {
           const totalStacks = mods.reduce((a, b) => a + b, 0);
-          tag('CURRENT LOADOUT  ·  ' + curWeapon().name.toUpperCase() + ' + ' + curShip().name.toUpperCase(), 692, 583, cyan, 'left', 10);
+          tag('CURRENT LOADOUT  ·  ' + (mods[24] > 0 ? 'NULL CORE (GUN OFF)' : curWeapon().name.toUpperCase()) + ' + ' + curShip().name.toUpperCase(), 692, 583, mods[24] > 0 ? '#e879f9' : cyan, 'left', 10);
           tag('BREACH ' + String(wave).padStart(2, '0') + '  ·  ' + score.toLocaleString() + ' PTS  ·  ' + totalStacks + ' MODS  ·  ' + unlockedSyn.size + ' SYNS  ·  ' + unlockedCaps.size + ' CAPS', 692, 603, white, 'left', 11.5);
         } else {
           tag('PILOT CAREER RECORD', 692, 583, accent, 'left', 10);
