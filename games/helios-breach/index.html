@@ -92,9 +92,39 @@
     const bloomCv = document.createElement('canvas');
     let bc = bloomCv.getContext('2d');
     let bloomW = 320, bloomH = 180;
+    const bloomBlurCv = document.createElement('canvas');
+    let bbc = bloomBlurCv.getContext('2d');
     const hexGridCv = document.createElement('canvas');
     hexGridCv.width = W; hexGridCv.height = H;
     let hexGridReady = false;
+    let cachedGrads = null;
+    function getCachedGrads() {
+      if (cachedGrads) return cachedGrads;
+      const vig = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.42, W * 0.5, H * 0.5, W * 0.66);
+      vig.addColorStop(0, '#00000000');
+      vig.addColorStop(1, '#02040b78');
+      const sunLeak = c.createLinearGradient(W - 180, 0, W, 0);
+      sunLeak.addColorStop(0, '#ff8b3d00');
+      sunLeak.addColorStop(1, '#ff8b3d14');
+      const topBg = c.createLinearGradient(0, 0, 0, 66);
+      topBg.addColorStop(0, '#0a1226fa');
+      topBg.addColorStop(1, '#050916f6');
+      const botBg = c.createLinearGradient(0, 660, 0, H);
+      botBg.addColorStop(0, '#081022f8');
+      botBg.addColorStop(1, '#040814fa');
+      const edgeL = c.createLinearGradient(0, 0, 56, 0);
+      edgeL.addColorStop(0, '#4ef2ff44'); edgeL.addColorStop(1, '#4ef2ff00');
+      const edgeR = c.createLinearGradient(W, 0, W - 56, 0);
+      edgeR.addColorStop(0, '#ffb84d44'); edgeR.addColorStop(1, '#ffb84d00');
+      const edgeT = c.createLinearGradient(0, 66, 0, 122);
+      edgeT.addColorStop(0, '#4ef2ff44'); edgeT.addColorStop(1, '#4ef2ff00');
+      const edgeB = c.createLinearGradient(0, 660, 0, 604);
+      edgeB.addColorStop(0, '#4ef2ff44'); edgeB.addColorStop(1, '#4ef2ff00');
+      const lowHull = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.32, W * 0.5, H * 0.5, W * 0.64);
+      lowHull.addColorStop(0, '#ff2a5400'); lowHull.addColorStop(1, '#ff2a54ff');
+      cachedGrads = { vig, sunLeak, topBg, botBg, edgeL, edgeR, edgeT, edgeB, lowHull };
+      return cachedGrads;
+    }
 
     function computeGfxProfile(q) {
       const u = q / 100;
@@ -133,6 +163,7 @@
         cv.height = round(H * D);
         c = cv.getContext('2d', { alpha: false });
         c.setTransform(D, 0, 0, D, 0, 0);
+        cachedGrads = null;
       }
       if (bloomW !== gfx.bloomW || bloomH !== gfx.bloomH || bloomCv.width !== gfx.bloomW) {
         bloomW = gfx.bloomW;
@@ -140,6 +171,9 @@
         bloomCv.width = bloomW;
         bloomCv.height = bloomH;
         bc = bloomCv.getContext('2d');
+        bloomBlurCv.width = max(64, round(bloomW * 0.5));
+        bloomBlurCv.height = max(36, round(bloomH * 0.5));
+        bbc = bloomBlurCv.getContext('2d');
       }
     }
     applyGfxQuality(gfxQ, false);
@@ -179,6 +213,7 @@
     const rnd = (a = 0, b = 1) => a + random() * (b - a);
     const pick = a => a[floor(random() * a.length)];
     const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
+    const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
     const seed = n => () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);
 
     // Pre-cached 64x64 radial glow sprites (eliminates per-frame createRadialGradient overhead!)
@@ -254,17 +289,16 @@
     }
     function compositeBloom() {
       if (!gfx.bloom) return;
+      // Fast dual-scale GPU mip pyramid bloom (zero full-screen c.filter='blur()' stalls!)
+      const bw2 = bloomBlurCv.width, bh2 = bloomBlurCv.height;
+      bbc.clearRect(0, 0, bw2, bh2);
+      bbc.drawImage(bloomCv, 0, 0, bw2, bh2);
       c.save();
       c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = gfx.bloomAlpha;
-      if ('filter' in c) c.filter = 'blur(' + gfx.bloomBlur + 'px)';
+      c.globalAlpha = gfx.bloomAlpha * 0.78;
+      c.drawImage(bloomBlurCv, 0, 0, W, H);
+      c.globalAlpha = gfx.bloomAlpha * (gfxQ >= 86 ? 0.55 : 0.42);
       c.drawImage(bloomCv, 0, 0, W, H);
-      if ('filter' in c) c.filter = 'none';
-      // Crisp secondary tight glow pass on Ultra for unmistakable neon sparkle
-      if (gfxQ >= 86) {
-        c.globalAlpha = 0.28;
-        c.drawImage(bloomCv, 0, 0, W, H);
-      }
       c.restore();
     }
 
@@ -352,7 +386,7 @@
       box(x, y, w, h, bg, h / 2, '#ffffff14', 0.8);
       if (v > 0) {
         const fw = max(h * 0.5, w * clamp(v));
-        if (gfx.hudGlass) {
+        if (gfx.hudGlass && h >= 7) {
           const g = c.createLinearGradient(x, y, x, y + h);
           g.addColorStop(0, white);
           g.addColorStop(0.28, col);
@@ -514,10 +548,10 @@
       if (muzzles.length >= 24) muzzles.shift();
       muzzles.push({ x, y, a, col, r, l: .075, maxL: .075 });
     }
-    function shockwave(x, y, r, col = accent, w = 2.6, life = .36) {
-      if (rings.length >= 72) rings.shift();
+    function shockwave(x, y, r, col = accent, w = 2.6, life = .36, allowChroma = true) {
+      if (rings.length >= 36) rings.shift();
       rings.push({ x, y, r: 8, maxR: r, col, w, l: life, maxL: life });
-      if (gfx.chroma && r >= 280) chroma = max(chroma, 0.95);
+      if (allowChroma && gfx.chroma && r >= 280) chroma = max(chroma, 0.95);
     }
     function boltArc(x1, y1, x2, y2, col = cyan) {
       if (arcs.length >= 52) arcs.shift();
@@ -547,8 +581,9 @@
       craters.push({ x, y, r, col, l: 2.8, maxL: 2.8 });
     }
     function spawnImpact(x, y, a, kind, col) {
-      if (gfxQ < 26 || impactFX.length >= 44) return;
-      impactFX.push({ x, y, a, kind, col, l: 0.24, maxL: 0.24 });
+      if (gfxQ < 26 || impactFX.length >= 24) return;
+      if (kind === 'cryo' && impactFX.length >= 16) return;
+      impactFX.push({ x, y, a, kind, col, l: 0.22, maxL: 0.22 });
     }
     function popText(x, y, str, col = white, z = 14) {
       if (!showDmgNums && /^\d+!?$/.test(String(str))) return;
@@ -560,6 +595,14 @@
 
     function save(k, v) { try { localStorage.setItem('helios_breach_' + k, String(v)); } catch {} }
     function read(k) { try { return Number(localStorage.getItem('helios_breach_' + k)) || 0; } catch { return 0; } }
+    let bestScoreCache = read('score'), bestScoreDirty = false, lastScoreSave = 0;
+    function flushBestScore(force = false) {
+      if (!bestScoreDirty) return;
+      if (!force && t - lastScoreSave < 2.0) return;
+      save('score', bestScoreCache);
+      bestScoreDirty = false;
+      lastScoreSave = t;
+    }
     function markBit(k, idx) { save(k, read(k) | (1 << idx)); }
     function hasBit(k, idx) { return !!(read(k) & (1 << idx)); }
     function countBits(n) { let k = 0; while (n) { k += n & 1; n >>>= 1; } return k; }
@@ -1350,7 +1393,11 @@
     let draftLocked = false; // true during initial Weapon (0) & Ship (1) drafts
     let modChoices = [], weaponChoices = [], shipChoices = [];
     let runStats = { kills: 0, bossKills: 0, eliteKills: 0, dmgDealt: 0, runTime: 0 };
-    let dpsSamples = [], liveDps = 0, prevCoopDmg = 0;
+    // Fixed 30-bucket O(1) ring buffer (0.1s/bucket = 3.0s rolling DPS window, zero GC!)
+    const DPS_BUCKETS = 30;
+    const dpsBuckets = new Float64Array(DPS_BUCKETS);
+    let dpsBucketIdx = 0, dpsLastStep = 0;
+    let liveDps = 0, prevCoopDmg = 0;
 
     const curWeapon = () => WEAPONS[weaponId] || WEAPONS[0];
     const curShip = () => SHIPS[shipId] || SHIPS[0];
@@ -2046,15 +2093,36 @@
 
     function hasSyn(id) { return unlockedSyn.has(id); }
 
+    function resetDps() {
+      dpsBuckets.fill(0);
+      dpsBucketIdx = 0;
+      dpsLastStep = floor(t * 10);
+      liveDps = 0;
+    }
+    function advanceDpsBuckets() {
+      const curStep = floor(t * 10);
+      const diff = curStep - dpsLastStep;
+      if (diff <= 0) return;
+      if (diff >= DPS_BUCKETS) {
+        dpsBuckets.fill(0);
+        dpsBucketIdx = curStep % DPS_BUCKETS;
+      } else {
+        for (let i = 1; i <= diff; i++) {
+          dpsBucketIdx = (dpsBucketIdx + 1) % DPS_BUCKETS;
+          dpsBuckets[dpsBucketIdx] = 0;
+        }
+      }
+      dpsLastStep = curStep;
+    }
     function recordDps(amt) {
       if (amt <= 0) return;
-      dpsSamples.push({ t, amt });
+      advanceDpsBuckets();
+      dpsBuckets[dpsBucketIdx] += amt;
     }
     function tickDps() {
-      const cut = t - 3.0;
-      while (dpsSamples.length && dpsSamples[0].t < cut) dpsSamples.shift();
+      advanceDpsBuckets();
       let sum = 0;
-      for (let i = 0; i < dpsSamples.length; i++) sum += dpsSamples[i].amt;
+      for (let i = 0; i < DPS_BUCKETS; i++) sum += dpsBuckets[i];
       liveDps = round(sum / 3.0);
     }
 
@@ -2130,6 +2198,7 @@
     }
 
     function change(m) {
+      flushBestScore(true);
       mode = m; buttons = []; keys = {}; held = false; shake = 0; hitStop = 0;
     }
 
@@ -2145,7 +2214,7 @@
       draftLocked = false;
       modChoices = []; weaponChoices = []; shipChoices = [];
       runStats = { kills: 0, bossKills: 0, eliteKills: 0, dmgDealt: 0, runTime: 0 };
-      dpsSamples = []; liveDps = 0; prevCoopDmg = 0;
+      resetDps(); prevCoopDmg = 0;
       craters = []; impactFX = []; bossP2Flash = 0; lowHullPulse = 0;
       const sh = curShip();
       p = {
@@ -2521,12 +2590,13 @@
     function chainLightning(origin, dmg, bounces, hitSet) {
       if (bounces <= 0) return;
       let cur = origin;
+      const maxD2 = 225 * 225;
       for (let b = 0; b < bounces; b++) {
-        let best = null, bestD = 225;
+        let best = null, bestD2 = maxD2;
         for (const f of foes) {
           if (f.h <= 0 || hitSet.has(f)) continue;
-          const d = dist(cur, f);
-          if (d < bestD) { bestD = d; best = f; }
+          const d2 = dist2(cur, f);
+          if (d2 < bestD2) { bestD2 = d2; best = f; }
         }
         if (!best) break;
         hitSet.add(best);
@@ -2576,8 +2646,8 @@
       e.flash = .075;
 
       // Elemental impact FX (Cryo crystalline shatters & Arc electric scorches)
-      if (e.vuln > 0 && random() < .42) spawnImpact(e.x, e.y, rnd(0, tau), 'cryo', '#9ce6ff');
-      if ((fromChain || col === '#5cf2ff') && random() < .55) spawnImpact(e.x, e.y, rnd(0, tau), 'arc', '#5cf2ff');
+      if (e.vuln > 0 && random() < .20) spawnImpact(e.x, e.y, rnd(0, tau), 'cryo', '#9ce6ff');
+      if ((fromChain || col === '#5cf2ff') && random() < .35) spawnImpact(e.x, e.y, rnd(0, tau), 'arc', '#5cf2ff');
 
       // Boss Phase-2 Dramatic Set Piece at 50% HP!
       if (e.boss && !e.p2Triggered && e.h > 0 && e.h < e.max * .5) {
@@ -2631,7 +2701,11 @@
       const basePts = e.boss ? 3500 : (e.type >= 4 ? 220 : 100) + (e.elite > 0 ? 300 : 0);
       const pts = round(basePts * (1 + combo * .1));
       score += pts;
-      save('score', max(score, read('score')));
+      if (score > bestScoreCache) {
+        bestScoreCache = score;
+        bestScoreDirty = true;
+      }
+      flushBestScore(false);
 
       // Siphon heal (+ Valkyrie life-siphon) & Overdrive charge
       const healAmt = mods[7] * 2.2 + (curShip().vampHeal || 0);
@@ -2640,12 +2714,19 @@
         p.over = min(100, p.over + (e.boss ? 40 : (e.elite ? 10 : 4.2)) * (1 + mods[7] * .30) * curShip().overRate);
       }
 
-      // Vortex Magnet nano-orb drops (Elites always drop 2 bonus orbs!)
+      // Vortex Magnet nano-orb drops (Elites always drop 2 bonus orbs!; capped at 44 for 60 FPS kill-chains)
       if (mods[22] > 0 || e.elite > 0) {
         const drops = e.boss ? 3 : (e.elite > 0 ? 2 : 1);
         for (let k = 0; k < drops; k++) {
-          const oa = rnd(0, tau), os = rnd(40, 120);
-          orbs.push({ x: e.x, y: e.y, vx: cos(oa) * os, vy: sin(oa) * os, l: 7.5 });
+          if (orbs.length >= 44) {
+            // Auto-absorb overflow orb yield so Vortex Magnet never loses value or lags
+            p.h = min(p.max, p.h + 3 + mods[22] * 1.5);
+            if (overTimer <= 0) p.over = min(100, p.over + 3.5);
+            p.fury = max(p.fury, 2.4);
+          } else {
+            const oa = rnd(0, tau), os = rnd(40, 120);
+            orbs.push({ x: e.x, y: e.y, vx: cos(oa) * os, vy: sin(oa) * os, l: 7.5 });
+          }
         }
       }
 
@@ -2672,11 +2753,11 @@
 
       // Supernova recursive blast
       if (mods[4] > 0) {
-        const rad = 115 + mods[4] * 14;
-        shockwave(e.x, e.y, rad, accent, 2.2, .28);
+        const rad = 115 + mods[4] * 14, rad2 = rad * rad;
+        if (rings.length < 28) shockwave(e.x, e.y, rad, accent, 2.2, .28, false);
         burst(e.x, e.y, accent, 14, 190);
         for (const f of foes) {
-          if (f.h > 0 && dist(e, f) < rad) {
+          if (f.h > 0 && dist2(e, f) < rad2) {
             damage(f, 44 + 22 * (mods[4] - 1), false, accent, true);
           }
         }
@@ -2790,6 +2871,11 @@
     }
 
     function fireShot(a, homing = false, extraDmg = 1, opts = null) {
+      if (shots.length >= 340) {
+        // Keep active shot pool bounded during extreme Torrent/Flak/Prism Shatter storms
+        if (opts && opts.splitGen) return;
+        shots.shift();
+      }
       const ox = opts && opts.x !== undefined ? opts.x : p.x + cos(a) * 16;
       const oy = opts && opts.y !== undefined ? opts.y : p.y + sin(a) * 16;
       if (!(opts && opts.x !== undefined) && !homing) {
@@ -3220,18 +3306,22 @@
       const haloR = mods[17] > 0 ? (160 + mods[17] * 24) * (sfActive ? 1.35 : 1) : 0;
       if (haloR > 0) {
         for (const e of foes) {
-          if (e.h > 0 && dist(p, e) < haloR + e.r) {
+          if (e.h <= 0) continue;
+          const lim = haloR + e.r;
+          if (dist2(p, e) < lim * lim) {
             e.slow = max(e.slow, sfActive ? .45 : .25);
             e.vuln = .35;
           }
         }
         if (sfActive && p.frostCd <= 0) {
           p.frostCd = 1.1;
-          shockwave(p.x, p.y, haloR, cyan, 2.4, .32);
+          shockwave(p.x, p.y, haloR, cyan, 2.4, .32, false);
           for (const e of foes) {
-            if (e.h > 0 && dist(p, e) < haloR + e.r) {
+            if (e.h <= 0) continue;
+            const lim = haloR + e.r;
+            if (dist2(p, e) < lim * lim) {
               damage(e, 34 + mods[17] * 18 + mods[15] * 12, false, cyan, true);
-              burst(e.x, e.y, cyan, 4, 110);
+              burst(e.x, e.y, cyan, 3, 100);
             }
           }
         }
@@ -3629,11 +3719,11 @@
       for (const b of shots) {
         b.l -= dt;
         if (b.homing) {
-          let best = null, bestD = 9999;
+          let best = null, bestD2 = 1e9;
           for (const e of foes) {
             if (e.h <= 0 || b.seen.includes(e)) continue;
-            const d = dist(b, e);
-            if (d < bestD) { bestD = d; best = e; }
+            const d2 = dist2(b, e);
+            if (d2 < bestD2) { bestD2 = d2; best = e; }
           }
           if (best) {
             const targetA = atan2(best.y - b.y, best.x - b.x);
@@ -3669,7 +3759,7 @@
             if (b.kind === 'disc') b.seen = [];
             burst(b.x, b.y, b.col || cyan, 4, 95);
             sound(640, .04, 'sine', .018, 860);
-            if (hasSyn('prismShatter') && !b.splitGen) {
+            if (hasSyn('prismShatter') && !b.splitGen && shots.length + spawned.length < 240) {
               for (const off of [-.28, .28]) {
                 spawned.push({ x: b.x, y: b.y, a: b.a + off, homing: false, extraDmg: b.extraDmg * .68, l: .75, seen: b.seen.slice(), bounces: 0, pierce: 0, speed: b.speed || 840, rad: 7, critBonus: b.critBonus || 0, kind: 'bolt', splitGen: 1, col: cyan, flatDmg: 0, blastR: 0 });
               }
@@ -3692,8 +3782,11 @@
         };
 
         let detonated = false;
+        const bRad = b.rad || 7;
         for (const e of foes) {
-          if (e.h <= 0 || dist(e, b) >= e.r + (b.rad || 7) || b.seen.includes(e)) continue;
+          if (e.h <= 0) continue;
+          const hitLim = e.r + bRad;
+          if (dist2(e, b) >= hitLim * hitLim || b.seen.includes(e)) continue;
           if (b.kind === 'mortar') {
             detonateMortar(b.x, b.y, e);
             b.l = 0;
@@ -3710,8 +3803,8 @@
             chainLightning(e, baseDmg * .75, 2 + mods[2], new Set([e]));
           }
           if (!b.homing && !b.flatDmg && hasSyn('sunbreaker')) {
-            shockwave(e.x, e.y, 74, accent, 1.8, .22);
-            for (const f of foes) if (f !== e && f.h > 0 && dist(e, f) < 76) damage(f, baseDmg * .55, false, accent, true);
+            if (rings.length < 24) shockwave(e.x, e.y, 74, accent, 1.8, .22, false);
+            for (const f of foes) if (f !== e && f.h > 0 && dist2(e, f) < 5776) damage(f, baseDmg * .55, false, accent, true);
           }
 
           if (b.seen.length > (b.flatDmg ? 0 : mods[1] + (b.pierce || 0))) {
@@ -3721,15 +3814,15 @@
               b.extraDmg *= mirrorCap ? 1.30 : 1.15;
               if (mirrorCap) b.speed = min(1450, (b.speed || 840) * 1.20);
               b.l += .35;
-              let nextF = null, bestD = 320;
+              let nextF = null, bestD2 = 320 * 320;
               for (const f of foes) {
                 if (f.h <= 0 || b.seen.includes(f)) continue;
-                const fd = dist(b, f);
-                if (fd < bestD) { bestD = fd; nextF = f; }
+                const fd2 = dist2(b, f);
+                if (fd2 < bestD2) { bestD2 = fd2; nextF = f; }
               }
               if (b.kind === 'disc') b.seen = [e];
               b.a = nextF ? atan2(nextF.y - b.y, nextF.x - b.x) : (b.a + pi + rnd(-.5, .5));
-              if (hasSyn('prismShatter') && !b.splitGen) {
+              if (hasSyn('prismShatter') && !b.splitGen && shots.length + spawned.length < 240) {
                 for (const off of [-.28, .28]) {
                   spawned.push({ x: b.x, y: b.y, a: b.a + off, homing: false, extraDmg: b.extraDmg * .68, l: .75, seen: b.seen.slice(), bounces: 0, pierce: 0, speed: b.speed || 840, rad: 7, critBonus: b.critBonus || 0, kind: 'bolt', splitGen: 1, col: cyan, flatDmg: 0, blastR: 0 });
                 }
@@ -3751,6 +3844,7 @@
 
       // Enemy projectiles (slowed inside Cryo Halo + Mortar airbursts + Boss seekers)
       const mortarBursts = [];
+      const haloR2 = haloR * haloR;
       for (const b of haz) {
         if (b.seek > 0) {
           b.seek -= dt;
@@ -3760,7 +3854,7 @@
           while (diff < -pi) diff += tau;
           b.a += clamp(diff, -2.4 * dt, 2.4 * dt);
         }
-        const bSlow = haloR > 0 && dist(p, b) < haloR ? .65 : 1;
+        const bSlow = haloR > 0 && dist2(p, b) < haloR2 ? .65 : 1;
         b.x += cos(b.a) * b.v * bSlow * dt;
         b.y += sin(b.a) * b.v * bSlow * dt;
         if (b.mortar > 0) {
@@ -4063,6 +4157,7 @@
           }
         }
       }
+      const simpleRings = rings.length > 16;
       for (const r of rings) {
         if (mode === 'play') {
           r.l -= dt;
@@ -4072,7 +4167,7 @@
         const u = clamp(r.l / r.maxL);
         c.globalAlpha = u;
         dot(r.x, r.y, r.r, null, r.col, r.w * (0.65 + 0.5 * u));
-        if (gfxQ >= 45) {
+        if (gfxQ >= 45 && !simpleRings) {
           c.globalAlpha = u * 0.42;
           dot(r.x, r.y, max(2, r.r * 0.88), null, white, max(1, r.w * 0.45));
           bRing(r.x, r.y, r.r, r.col, r.w * 2.2, u * 0.8);
@@ -4123,11 +4218,18 @@
             line(0, 0, len * 1.25, 0, white, 1.8 * u);
           } else if (im.kind === 'cryo') {
             const distOut = (1 - u) * 20 + 4;
+            c.beginPath();
             for (let k = 0; k < 4; k++) {
               const ka = k * pi * .5 + .4;
-              const cx = cos(ka) * distOut, cy = sin(ka) * distOut;
-              poly([cx + cos(ka) * 7 * u, cy + sin(ka) * 7 * u, cx - sin(ka) * 3 * u, cy + cos(ka) * 3 * u, cx - cos(ka) * 4 * u, cy - sin(ka) * 4 * u, cx + sin(ka) * 3 * u, cy - cos(ka) * 3 * u], im.col, white, .8);
+              const ca = cos(ka), sa = sin(ka);
+              const cx = ca * distOut, cy = sa * distOut;
+              c.moveTo(cx + ca * 7 * u, cy + sa * 7 * u);
+              c.lineTo(cx - sa * 3 * u, cy + ca * 3 * u);
+              c.lineTo(cx - ca * 4 * u, cy - sa * 4 * u);
+              c.lineTo(cx + sa * 3 * u, cy - ca * 3 * u);
+              c.closePath();
             }
+            paint(im.col, white, .8);
           } else {
             const sr = 12 * u + 4;
             line(-sr, 0, sr, 0, im.col, 2.4 * u);
@@ -4243,9 +4345,11 @@
       c.globalAlpha = 1;
     }
 
-    function draw() {
+    function draw(shakeX = 0, shakeY = 0) {
       clearBloom();
       const isTitleView = mode === 'title' || mode === 'coop' || (mode === 'codex' && (codexReturnMode === 'title' || codexReturnMode === 'coop'));
+      const worldShaken = !isTitleView && (shakeX !== 0 || shakeY !== 0);
+      if (worldShaken) { c.save(); c.translate(shakeX, shakeY); }
       drawLivingSpace(isTitleView);
 
       if (isTitleView) {
@@ -4309,12 +4413,13 @@
       }
       if (gfx.grid >= 2) {
         // Subtle arena containment perimeter that illuminates when player nears an edge
+        const cg = getCachedGrads();
         const edgeL = clamp(1 - (p.x - 24) / 130), edgeR = clamp(1 - (1256 - p.x) / 130);
         const edgeT = clamp(1 - (p.y - 84) / 130), edgeB = clamp(1 - (646 - p.y) / 130);
-        if (edgeL > 0.02) { const g = grad(0, 0, 56, 0, '#4ef2ff44', '#4ef2ff00'); c.globalAlpha = edgeL; box(0, 66, 56, 594, g); }
-        if (edgeR > 0.02) { const g = grad(W, 0, W - 56, 0, '#ffb84d44', '#ffb84d00'); c.globalAlpha = edgeR; box(W - 56, 66, 56, 594, g); }
-        if (edgeT > 0.02) { const g = grad(0, 66, 0, 122, '#4ef2ff44', '#4ef2ff00'); c.globalAlpha = edgeT; box(0, 66, W, 56, g); }
-        if (edgeB > 0.02) { const g = grad(0, 660, 0, 604, '#4ef2ff44', '#4ef2ff00'); c.globalAlpha = edgeB; box(0, 604, W, 56, g); }
+        if (edgeL > 0.02) { c.globalAlpha = edgeL; box(0, 66, 56, 594, cg.edgeL); }
+        if (edgeR > 0.02) { c.globalAlpha = edgeR; box(W - 56, 66, 56, 594, cg.edgeR); }
+        if (edgeT > 0.02) { c.globalAlpha = edgeT; box(0, 66, W, 56, cg.edgeT); }
+        if (edgeB > 0.02) { c.globalAlpha = edgeB; box(0, 604, W, 56, cg.edgeB); }
         c.globalAlpha = 1;
       }
 
@@ -4359,21 +4464,36 @@
       }
 
       // Cryo Halo field (synced radius 160 + 24*lvl, ×1.35 with Solar Fortress while shielded!)
+      // Batched arc segments (zero setLineDash CPU path tessellation on large circles!)
       const drawCryoHalo = (hx, hy, lvl, sfActive, alphaScale = 1) => {
         const haloR = (160 + lvl * 24) * (sfActive ? 1.35 : 1);
         c.save();
         c.globalAlpha = alphaScale;
-        glow(hx, hy, haloR, sfActive ? '#4ef2ff28' : '#4ef2ff16');
-        c.setLineDash(sfActive ? [14, 6] : [10, 8]);
-        c.lineDashOffset = -t * (sfActive ? 38 : 22);
-        dot(hx, hy, haloR, null, sfActive ? '#4ef2ffbb' : '#4ef2ff66', sfActive ? 2.0 : 1.35);
+        dot(hx, hy, haloR, sfActive ? '#4ef2ff12' : '#4ef2ff0a');
+        const segs = sfActive ? 16 : 12;
+        const step = tau / segs;
+        const arcSpan = step * (sfActive ? 0.68 : 0.56);
+        const rot = t * (sfActive ? 0.24 : 0.15);
+        c.beginPath();
+        for (let i = 0; i < segs; i++) {
+          const a0 = rot + i * step;
+          c.moveTo(hx + cos(a0) * haloR, hy + sin(a0) * haloR);
+          c.arc(hx, hy, haloR, a0, a0 + arcSpan);
+        }
+        paint(null, sfActive ? '#4ef2ffbb' : '#4ef2ff66', sfActive ? 2.0 : 1.35);
         if (gfxQ >= 56) {
-          c.setLineDash([4, 16]);
-          c.lineDashOffset = t * 18;
-          dot(hx, hy, haloR * 0.72, null, sfActive ? '#ffffff44' : '#4ef2ff28', 1);
+          const ir = haloR * 0.72;
+          const rot2 = -t * 0.18;
+          c.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a0 = rot2 + i * (tau / 8);
+            c.moveTo(hx + cos(a0) * ir, hy + sin(a0) * ir);
+            c.arc(hx, hy, ir, a0, a0 + 0.26);
+          }
+          paint(null, sfActive ? '#ffffff44' : '#4ef2ff28', 1.1);
         }
         c.restore();
-        if (sfActive) bRing(hx, hy, haloR, cyan, 3, 0.45 * alphaScale);
+        if (sfActive) bRing(hx, hy, haloR, cyan, 2.5, 0.35 * alphaScale);
       };
       if (mods[17] > 0 && !coop.myDown) {
         drawCryoHalo(p.x, p.y, mods[17], hasSyn('solarFortress') && p.sh > 0, 1);
@@ -4501,11 +4621,11 @@
         }
       }
 
-      // Shots (Additive Luminous Visuals + Adaptive LOD when >250 projectiles for smooth 60 FPS!)
+      // Shots (Additive Luminous Visuals + Adaptive LOD when >100 projectiles for smooth 60 FPS!)
       c.save();
       c.globalCompositeOperation = 'lighter';
-      const fastShots = shots.length > 250;
-      const bloomStride = shots.length > 600 ? 8 : (fastShots ? 4 : 1);
+      const fastShots = shots.length > 100;
+      const bloomStride = shots.length > 260 ? 8 : (fastShots ? 4 : 1);
       for (let si = 0; si < shots.length; si++) {
         const b = shots[si];
         const col = b.col || (b.homing ? accent : (overTimer > 0 ? accent : cyan));
@@ -4712,17 +4832,14 @@
 
       // Optical Bloom Post-Process Composite (crisp HDR arcade neon glow!)
       compositeBloom();
+      if (worldShaken) c.restore();
 
-      // Subtle Cinematic Vignette + Warm Solar Edge Rim + Brief Chromatic Impact Pulse
+      // Subtle Cinematic Vignette + Warm Solar Edge Rim + Brief Chromatic Impact Pulse (cached gradients!)
+      const cgHud = getCachedGrads();
       if (gfxQ >= 26) {
-        const vig = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.42, W * 0.5, H * 0.5, W * 0.66);
-        vig.addColorStop(0, '#00000000');
-        vig.addColorStop(1, '#02040b78');
-        box(0, 0, W, H, vig);
+        box(0, 0, W, H, cgHud.vig);
         if (gfxQ >= 56) {
-          // Faint warm solar light-leak from the Dying Sun on the right
-          const sunLeak = grad(W - 180, 0, W, 0, '#ff8b3d00', '#ff8b3d14');
-          box(W - 180, 66, 180, 594, sunLeak);
+          box(W - 180, 66, 180, 594, cgHud.sunLeak);
         }
       }
       if (chroma > 0.02) {
@@ -4753,16 +4870,14 @@
         c.restore();
       }
 
-      // Low-Hull Crimson Heartbeat Vignette (<25% hull)
+      // Low-Hull Crimson Heartbeat Vignette (<25% hull, cached gradient!)
       if (mode === 'play' && p && p.h > 0 && p.h / max(1, p.max) < 0.25 && !(coop.active && coop.myDown)) {
         lowHullPulse += dt * 4.8;
         const beat = Math.pow(max(0, sin(lowHullPulse)), 3) + 0.55 * Math.pow(max(0, sin(lowHullPulse - 0.7)), 4);
         const sev = clamp(1 - (p.h / max(1, p.max)) / 0.25);
-        const a = (0.12 + 0.22 * min(1, beat)) * (0.55 + 0.45 * sev);
-        const lg = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.32, W * 0.5, H * 0.5, W * 0.64);
-        lg.addColorStop(0, '#00000000');
-        lg.addColorStop(1, 'rgba(255,42,84,' + a.toFixed(3) + ')');
-        box(0, 66, W, 594, lg);
+        c.globalAlpha = (0.12 + 0.22 * min(1, beat)) * (0.55 + 0.45 * sev);
+        box(0, 66, W, 594, cgHud.lowHull);
+        c.globalAlpha = 1;
       }
 
       // Tactical Directional Edge Pointers for Distant Bosses, Elites & Downed Wingmen
@@ -4807,7 +4922,7 @@
       }
 
       // Top HUD Bar (Sleek Layered Glassmorphic Tactical Header)
-      const topBg = gfx.hudGlass ? grad(0, 0, 0, 66, '#0a1226fa', '#050916f6') : '#060a18f6';
+      const topBg = gfx.hudGlass ? cgHud.topBg : '#060a18f6';
       box(0, 0, W, 66, topBg);
       line(0, 66, W, 66, overTimer > 0 ? accent + '77' : '#4ef2ff28', 1.2);
       if (gfx.hudGlass) line(0, 65, W, 65, '#ffffff10', 1);
@@ -4853,7 +4968,7 @@
       }
 
       // Bottom Mod Strip
-      const botBg = gfx.hudGlass ? grad(0, 660, 0, H, '#081022f8', '#040814fa') : '#070c1cf6';
+      const botBg = gfx.hudGlass ? cgHud.botBg : '#070c1cf6';
       box(0, 660, W, 60, botBg);
       line(0, 660, W, 660, '#4ef2ff22', 1.2);
       const equipped = mods.map((m, i) => m ? [cards[i][0] + ' ×' + m, cards[i][3]] : null).filter(Boolean);
@@ -5095,7 +5210,7 @@
           }
         }
         const coreCol = e.vuln > 0 ? cyan : e.slow > 0 ? violet : white;
-        const armor = (hiC, loC) => hi ? grad(-r, -r, r, r, hiC, loC) : loC;
+        const armor = (hiC, loC) => (hi && e.boss) ? grad(-r, -r, r, r, hiC, loC) : hiC;
 
         if (e.boss) {
           const v = e.variant || 0;
@@ -6922,13 +7037,15 @@
       tickDps();
       updateAmbientSynth();
 
-      c.save();
+      let shakeX = 0, shakeY = 0;
       if (shake > 0) {
-        if (screenShakeOn) c.translate(rnd(-shake, shake), rnd(-shake, shake));
+        if (screenShakeOn) {
+          shakeX = round(rnd(-shake, shake));
+          shakeY = round(rnd(-shake, shake));
+        }
         shake = max(0, shake - dt * 36);
       }
-      draw();
-      c.restore();
+      draw(shakeX, shakeY);
 
       if (mode === 'title') splash();
       else if (mode === 'pause') {

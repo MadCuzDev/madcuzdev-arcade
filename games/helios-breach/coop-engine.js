@@ -886,8 +886,14 @@ class CoopRoom {
     if (p.mods[22] > 0 || e.elite > 0) {
       const drops = e.boss ? 3 : (e.elite > 0 ? 2 : 1);
       for (let k = 0; k < drops; k++) {
-        const oa = rnd(0, tau), os = rnd(40, 120);
-        this.orbs.push({ x: e.x, y: e.y, vx: cos(oa) * os, vy: sin(oa) * os, l: 7.5 });
+        if (this.orbs.length >= 48) {
+          p.h = min(p.max, p.h + 3 + p.mods[22] * 1.5);
+          if (p.overTimer <= 0) p.over = min(100, p.over + 3.5);
+          p.fury = max(p.fury, 2.4);
+        } else {
+          const oa = rnd(0, tau), os = rnd(40, 120);
+          this.orbs.push({ x: e.x, y: e.y, vx: cos(oa) * os, vy: sin(oa) * os, l: 7.5 });
+        }
       }
     }
 
@@ -1048,6 +1054,10 @@ class CoopRoom {
   }
 
   fireShot(p, a, homing = false, extraDmg = 1, opts = null) {
+    if (this.shots.length >= 360) {
+      if (opts && opts.splitGen) return;
+      this.shots.shift();
+    }
     const ox = opts && opts.x !== undefined ? opts.x : p.x + cos(a) * 16;
     const oy = opts && opts.y !== undefined ? opts.y : p.y + sin(a) * 16;
     this.shots.push({
@@ -1953,10 +1963,10 @@ class CoopRoom {
           b.bounces--;
           const ricCap = owner.mods[12] >= 4;
           b.extraDmg *= ricCap ? 1.30 : 1.15;
-          if (ricCap) b.speed = (b.speed || 840) * 1.20;
+          if (ricCap) b.speed = min(1450, (b.speed || 840) * 1.20);
           if (b.kind === 'disc') b.seen = [];
           this.burst(b.x, b.y, b.col || CYAN, 4, 95);
-          if (this.hasSyn(owner, 'prismShatter') && !b.splitGen) {
+          if (this.hasSyn(owner, 'prismShatter') && !b.splitGen && this.shots.length < 260) {
             for (const sgn of [-1, 1]) {
               this.fireShot(owner, b.a + sgn * 0.28, false, b.extraDmg * 0.65, {
                 x: b.x, y: b.y, bounces: 0, splitGen: 1, col: CYAN, life: 0.75
@@ -2017,10 +2027,10 @@ class CoopRoom {
               b.bounces--;
               const ricCap = owner.mods[12] >= 4;
               b.extraDmg *= ricCap ? 1.30 : 1.15;
-              if (ricCap) b.speed = (b.speed || 840) * 1.20;
+              if (ricCap) b.speed = min(1450, (b.speed || 840) * 1.20);
               if (b.kind === 'disc') b.seen = [e.id];
               b.a = nextT ? atan2(nextT.y - b.y, nextT.x - b.x) : (b.a + pi + rnd(-0.6, 0.6));
-              if (this.hasSyn(owner, 'prismShatter') && !b.splitGen) {
+              if (this.hasSyn(owner, 'prismShatter') && !b.splitGen && this.shots.length < 260) {
                 for (const sgn of [-1, 1]) {
                   this.fireShot(owner, b.a + sgn * 0.34, false, b.extraDmg * 0.62, {
                     x: b.x, y: b.y, bounces: 0, splitGen: 1, col: CYAN, life: 0.72, seen: b.seen
