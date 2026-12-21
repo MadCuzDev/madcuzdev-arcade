@@ -609,22 +609,53 @@
     // Codex UI state
     let codexReturnMode = 'title';
     let codexTab = 0; // 0 Mods, 1 Synergies, 2 Hostiles, 3 Systems
-    let codexModPage = 0; // 0 (1..12), 1 (13..24)
     let codexModIdx = 0;
     let codexSynIdx = 0;
     let codexFoeIdx = 0;
+    const codexScroll = [0, 0, 0, 0];
+    const codexScrollTarget = [0, 0, 0, 0];
+    let codexScrollZones = [];
+    let codexDrag = null;
+
+    function getCodexScrollMax(tab) {
+      const viewH = 520;
+      if (tab === 0) return max(0, (Math.ceil(cards.length / 3) - 1) * 131 + 121 - viewH);
+      if (tab === 1) return max(0, (SYNERGIES.length - 1) * 114 + 104 - viewH);
+      if (tab === 2) return max(0, 350 + max(0, CODEX_FOES.length - 6) * 68 + 60 - viewH);
+      return 0;
+    }
+
+    function ensureCodexVisible(tab, idx) {
+      const viewH = 520;
+      const maxS = getCodexScrollMax(tab);
+      let top = 0, bottom = 0;
+      if (tab === 0) {
+        const row = floor(idx / 3);
+        top = row * 131; bottom = top + 121;
+      } else if (tab === 1) {
+        top = idx * 114; bottom = top + 104;
+      } else if (tab === 2) {
+        top = idx < 5 ? 26 + idx * 58 : 350 + (idx - 5) * 68;
+        bottom = top + (idx < 5 ? 50 : 60);
+      } else return;
+      if (top < codexScrollTarget[tab] + 8) codexScrollTarget[tab] = clamp(top - 8, 0, maxS);
+      else if (bottom > codexScrollTarget[tab] + viewH - 8) codexScrollTarget[tab] = clamp(bottom - viewH + 8, 0, maxS);
+    }
 
     function openCodex(tab, idx) {
       if (mode !== 'codex') codexReturnMode = mode;
       if (tab !== undefined) codexTab = tab;
       if (idx !== undefined) {
-        if (codexTab === 0) { codexModIdx = idx; codexModPage = floor(idx / 12); }
+        if (codexTab === 0) codexModIdx = idx;
         else if (codexTab === 1) codexSynIdx = idx;
         else if (codexTab === 2) codexFoeIdx = idx;
+        ensureCodexVisible(codexTab, idx);
       }
+      codexDrag = null;
       change('codex');
     }
     function closeCodex() {
+      codexDrag = null;
       if (mode === 'codex') change(codexReturnMode || 'title');
     }
 
@@ -2282,7 +2313,65 @@
       tag('LIVE TELEMETRY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
     }
 
+    function hitIn(x, y, w, h, vx, vy, vw, vh, fn) {
+      const cx = max(x, vx), cy = max(y, vy);
+      const cw = min(x + w, vx + vw) - cx, ch = min(y + h, vy + vh) - cy;
+      if (cw <= 0 || ch <= 0) return false;
+      return hit(cx, cy, cw, ch, fn);
+    }
+
+    function drawCodexScrollPane(tab, vx, vy, vw, vh, contentH, barX, renderFn) {
+      const maxS = max(0, contentH - vh);
+      codexScrollTarget[tab] = clamp(codexScrollTarget[tab], 0, maxS);
+      if (codexDrag && codexDrag.tab === tab) {
+        codexScroll[tab] = codexScrollTarget[tab];
+      } else {
+        const diff = codexScrollTarget[tab] - codexScroll[tab];
+        if (abs(diff) < .35) codexScroll[tab] = codexScrollTarget[tab];
+        else codexScroll[tab] += diff * min(1, dt * 18);
+      }
+      const sy = codexScroll[tab];
+      codexScrollZones.push({ tab, x: vx, y: vy, w: vw + 26, h: vh, max: maxS });
+
+      c.save();
+      c.beginPath();
+      c.rect(vx - 2, vy - 2, vw + 4, vh + 4);
+      c.clip();
+      renderFn(sy);
+
+      // Subtle scroll edge fade cues
+      if (sy > 2) {
+        const tg = c.createLinearGradient(0, vy, 0, vy + 22);
+        tg.addColorStop(0, '#090f1ff0');
+        tg.addColorStop(1, '#090f1f00');
+        box(vx - 2, vy - 2, vw + 4, 24, tg);
+      }
+      if (sy < maxS - 2) {
+        const bg = c.createLinearGradient(0, vy + vh - 24, 0, vy + vh);
+        bg.addColorStop(0, '#090f1f00');
+        bg.addColorStop(1, '#090f1ff2');
+        box(vx - 2, vy + vh - 24, vw + 4, 26, bg);
+      }
+      c.restore();
+
+      // Interactive slim scrollbar when content overflows
+      if (maxS > 0) {
+        const thumbH = max(36, round(vh * (vh / contentH)));
+        const trackSpan = vh - thumbH;
+        const thumbY = vy + (maxS > 0 ? (sy / maxS) * trackSpan : 0);
+        const hoveringBar = over(barX - 6, vy, 18, vh);
+        const dragging = codexDrag && codexDrag.tab === tab;
+        box(barX, vy, 6, vh, '#ffffff12', 3);
+        box(barX, thumbY, 6, thumbH, dragging ? accent : (hoveringBar ? '#7f98c4' : '#3a4c70'), 3);
+        // Register bar drag/click zone for pointerdown
+        codexScrollZones[codexScrollZones.length - 1].bar = {
+          x: barX - 6, y: vy, w: 18, h: vh, thumbY, thumbH, trackSpan, max: maxS
+        };
+      }
+    }
+
     function drawCodex() {
+      codexScrollZones = [];
       const inRun = codexReturnMode !== 'title' && !!p && !!mods;
       box(0, 0, W, H, '#030612e4');
       box(56, 38, 1168, 644, '#090f1ffa', 16, '#ffffff28', 1.4);
@@ -2292,11 +2381,11 @@
       txt('CODEX', 96, 64, 22, white, 'left', 850);
       tag('DYSON ARCHIVE', 96, 84, mut, 'left', 11);
 
-      const tabs = ['Mods  (24)', 'Synergies  (8)', 'Hostiles  (8)', 'Systems'];
+      const tabs = ['Mods  (' + cards.length + ')', 'Synergies  (' + SYNERGIES.length + ')', 'Hostiles  (' + CODEX_FOES.length + ')', 'Systems'];
       tabs.forEach((label, i) => {
         const tx = 266 + i * 158;
         const active = codexTab === i;
-        const hov = hit(tx, 53, 148, 36, () => { codexTab = i; });
+        const hov = hit(tx, 53, 148, 36, () => { codexTab = i; codexDrag = null; });
         box(tx, 53, 148, 36, active ? '#1b2944' : (hov ? '#131d33' : '#0d1528'), 8, active ? accent : (hov ? '#ffffff55' : '#ffffff20'), active ? 1.6 : 1);
         txt(label, tx + 74, 71, 13, active ? white : (hov ? '#e5eefc' : mut), 'center', active ? 750 : 600);
       });
@@ -2307,57 +2396,40 @@
 
       // Content area: x=80..1200 (1120px), y=118..638 (520px)
       if (codexTab === 0) {
-        // TAB 0: 24 STACKABLE MODS (2 Pages × 12 Master-Detail)
+        // TAB 0: ALL STACKABLE MODS (Single Scrollable Grid + Right Inspector)
         const selectedPartners = new Set();
         SYNERGIES.forEach(s => {
           if (s.a === codexModIdx) selectedPartners.add(s.b);
           if (s.b === codexModIdx) selectedPartners.add(s.a);
         });
 
-        // 2-Page Switcher Bar (y=118..146)
-        const pages = ['01–12   Core Arsenal', '13–24   Expanded Tech'];
-        pages.forEach((plbl, pg) => {
-          const px = 80 + pg * 274;
-          const act = codexModPage === pg;
-          const hasOtherPartner = !act && [...selectedPartners].some(idx => floor(idx / 12) === pg);
-          const ph = hit(px, 118, 266, 28, () => {
-            codexModPage = pg;
-            if (floor(codexModIdx / 12) !== pg) codexModIdx = pg * 12 + (codexModIdx % 12);
-          });
-          box(px, 118, 266, 28, act ? '#192844' : (ph ? '#131e36' : '#0c1426'), 7, act ? accent : (hasOtherPartner ? accent + 'aa' : (ph ? '#ffffff44' : '#ffffff1c')), act || hasOtherPartner ? 1.4 : 1);
-          tag(plbl + (hasOtherPartner ? '  ★' : ''), px + 133, 132, act ? white : (hasOtherPartner ? accent : mut), 'center', 11);
+        const totalRows = Math.ceil(cards.length / 3);
+        const contentH = (totalRows - 1) * 131 + 121;
+        drawCodexScrollPane(0, 78, 118, 632, 520, contentH, 716, (scrollY) => {
+          for (let k = 0; k < cards.length; k++) {
+            const colIdx = k % 3, rowIdx = floor(k / 3);
+            const tx = 80 + colIdx * 211, ty = 118 + rowIdx * 131 - scrollY;
+            if (ty + 121 < 114 || ty > 642) continue;
+            const a = cards[k], info = MOD_INFO[k], col = a[3];
+            const sel = codexModIdx === k;
+            const isPartner = selectedPartners.has(k);
+            const hov = hitIn(tx, ty, 201, 121, 78, 118, 632, 520, () => { codexModIdx = k; });
+            const hasSynLink = SYNERGIES.some(s => s.a === k || s.b === k);
+
+            box(tx, ty, 201, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
+            drawModEmblem(k, tx + 34, ty + 47, .54);
+
+            txt(a[0], tx + 64, ty + 35, 13.5, white, 'left', 750);
+            tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 56, mut, 'left', 10.5);
+
+            line(tx + 14, ty + 84, tx + 187, ty + 84, '#ffffff12', 1);
+            if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
+            else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 102, '#7d92b4', 'left', 10);
+
+            if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 187, ty + 102, col, 'right', 10.5);
+            else if (hasBit('seen_mods', k)) tag('DRAFTED', tx + 187, ty + 102, '#6f87aa', 'right', 10);
+          }
         });
-        const prevH = hit(628, 118, 40, 28, () => { codexModPage = 1 - codexModPage; codexModIdx = codexModPage * 12 + (codexModIdx % 12); });
-        box(628, 118, 40, 28, prevH ? '#192844' : '#0c1426', 7, prevH ? '#ffffff55' : '#ffffff1c', 1);
-        txt('◀', 648, 132, 11, prevH ? white : mut, 'center', 700);
-        const nextH = hit(676, 118, 40, 28, () => { codexModPage = 1 - codexModPage; codexModIdx = codexModPage * 12 + (codexModIdx % 12); });
-        box(676, 118, 40, 28, nextH ? '#192844' : '#0c1426', 7, nextH ? '#ffffff55' : '#ffffff1c', 1);
-        txt('▶', 696, 132, 11, nextH ? white : mut, 'center', 700);
-
-        const startIdx = codexModPage * 12;
-        for (let slot = 0; slot < 12; slot++) {
-          const k = startIdx + slot;
-          const colIdx = slot % 3, rowIdx = floor(slot / 3);
-          const tx = 80 + colIdx * 216, ty = 156 + rowIdx * 123;
-          const a = cards[k], info = MOD_INFO[k], col = a[3];
-          const sel = codexModIdx === k;
-          const isPartner = selectedPartners.has(k);
-          const hov = hit(tx, ty, 204, 113, () => { codexModIdx = k; });
-          const hasSynLink = SYNERGIES.some(s => s.a === k || s.b === k);
-
-          box(tx, ty, 204, 113, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
-          drawModEmblem(k, tx + 34, ty + 43, .52);
-
-          txt(a[0], tx + 64, ty + 33, 13.5, white, 'left', 750);
-          tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 53, mut, 'left', 10.5);
-
-          line(tx + 14, ty + 78, tx + 190, ty + 78, '#ffffff12', 1);
-          if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 96, accent, 'left', 10);
-          else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 96, '#7d92b4', 'left', 10);
-
-          if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 190, ty + 96, col, 'right', 10.5);
-          else if (hasBit('seen_mods', k)) tag('DRAFTED', tx + 190, ty + 96, '#6f87aa', 'right', 10);
-        }
 
         // Right Inspector Panel
         const k = codexModIdx;
@@ -2408,20 +2480,25 @@
           tag(a[2], 778, 597, mut, 'left', 11);
         }
       } else if (codexTab === 1) {
-        // TAB 1: 8 DUO-SYNERGY EVOLUTIONS
-        SYNERGIES.forEach((s, i) => {
-          const ty = 118 + i * 66;
-          const sel = codexSynIdx === i;
-          const hov = hit(80, ty, 390, 58, () => { codexSynIdx = i; });
-          const activeNow = inRun && unlockedSyn.has(s.id);
-          const halfReady = inRun && !activeNow && ((mods[s.a] > 0) !== (mods[s.b] > 0));
+        // TAB 1: DUO-SYNERGY EVOLUTIONS (Scrollable List + Right Blueprint)
+        const contentH = (SYNERGIES.length - 1) * 114 + 104;
+        drawCodexScrollPane(1, 78, 118, 384, 520, contentH, 468, (scrollY) => {
+          SYNERGIES.forEach((s, i) => {
+            const ty = 118 + i * 114 - scrollY;
+            if (ty + 104 < 114 || ty > 642) return;
+            const sel = codexSynIdx === i;
+            const hov = hitIn(80, ty, 376, 104, 78, 118, 384, 520, () => { codexSynIdx = i; });
+            const activeNow = inRun && unlockedSyn.has(s.id);
+            const halfReady = inRun && !activeNow && ((mods[s.a] > 0) !== (mods[s.b] > 0));
 
-          box(80, ty, 390, 58, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 10, sel ? s.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
-          const statusTxt = activeNow ? 'ACTIVE' : halfReady ? '1/2 READY' : (hasBit('seen_syns', i) ? 'AWAKENED' : 'DUO');
-          const statusCol = activeNow ? emerald : halfReady ? accent : (hasBit('seen_syns', i) ? '#7b98bf' : mut);
-          txt(s.name, 96, ty + 20, 14.5, white, 'left', 800);
-          tag(statusTxt, 454, ty + 20, statusCol, 'right', 10.5);
-          tag('0' + (i + 1) + ' · ' + cards[s.a][0] + ' + ' + cards[s.b][0], 96, ty + 41, s.col, 'left', 10.5);
+            box(80, ty, 376, 104, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? s.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
+            const statusTxt = activeNow ? 'ACTIVE IN RUN' : halfReady ? '1/2 READY' : (hasBit('seen_syns', i) ? 'AWAKENED' : 'DUO EVOLUTION');
+            const statusCol = activeNow ? emerald : halfReady ? accent : (hasBit('seen_syns', i) ? '#7b98bf' : mut);
+            tag(String(i + 1).padStart(2, '0') + '  ·  ' + statusTxt, 96, ty + 20, statusCol, 'left', 10.5);
+            txt(s.name, 96, ty + 44, 18, white, 'left', 850);
+            tag(cards[s.a][0] + '  +  ' + cards[s.b][0], 96, ty + 67, s.col, 'left', 11.5);
+            txt(s.desc, 96, ty + 87, 11.5, mut, 'left', 500);
+          });
         });
 
         // Right Blueprint Panel
@@ -2468,31 +2545,36 @@
         line(514, 594, 1176, 594, '#ffffff14', 1);
         txt('Draft screens highlight any card that completes an unlocked Synergy with a ★ SYNERGY badge.', 514, 616, 13, mut, 'left', 500);
       } else if (codexTab === 2) {
-        // TAB 2: HOSTILES & DYSON WARDENS (5 Fleet + 3 Bosses)
-        tag('CORONA FLEET   (5)', 80, 126, mut, 'left', 11);
-        for (let i = 0; i < 5; i++) {
-          const f = CODEX_FOES[i], ty = 142 + i * 53;
-          const sel = codexFoeIdx === i;
-          const hov = hit(80, ty, 408, 47, () => { codexFoeIdx = i; });
-          box(80, ty, 408, 47, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 9, sel ? f.col : (hov ? '#ffffff44' : '#ffffff18'), sel ? 1.8 : 1);
-          drawFoeSpecimen(f, 108, ty + 23.5, .52);
-          txt(f.name, 138, ty + 17, 14, white, 'left', 750);
-          txt(f.role, 138, ty + 34, 11, mut, 'left', 500);
-          tag(f.debut, 472, ty + 24, f.col, 'right', 11);
-        }
+        // TAB 2: HOSTILES & DYSON WARDENS (Scrollable Fleet + Wardens Directory)
+        const contentH = 350 + max(0, CODEX_FOES.length - 6) * 68 + 60;
+        drawCodexScrollPane(2, 78, 118, 404, 520, contentH, 488, (scrollY) => {
+          tag('CORONA FLEET   (5)', 80, 128 - scrollY, mut, 'left', 11);
+          for (let i = 0; i < 5; i++) {
+            const f = CODEX_FOES[i], ty = 144 + i * 58 - scrollY;
+            if (ty + 50 < 114 || ty > 642) continue;
+            const sel = codexFoeIdx === i;
+            const hov = hitIn(80, ty, 396, 50, 78, 118, 404, 520, () => { codexFoeIdx = i; });
+            box(80, ty, 396, 50, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 9, sel ? f.col : (hov ? '#ffffff44' : '#ffffff18'), sel ? 1.8 : 1);
+            drawFoeSpecimen(f, 108, ty + 25, .52);
+            txt(f.name, 138, ty + 18, 14, white, 'left', 750);
+            txt(f.role, 138, ty + 36, 11, mut, 'left', 500);
+            tag(f.debut, 460, ty + 25, f.col, 'right', 11);
+          }
 
-        tag('DYSON WARDENS   (3 BOSSES)', 80, 426, accent, 'left', 11);
-        for (let i = 5; i < 8; i++) {
-          const f = CODEX_FOES[i], ty = 442 + (i - 5) * 66;
-          const sel = codexFoeIdx === i;
-          const hov = hit(80, ty, 408, 58, () => { codexFoeIdx = i; });
-          const slain = hasBit('seen_boss', f.variant);
-          box(80, ty, 408, 58, sel ? '#1d243d' : (hov ? '#151c33' : '#0e1427'), 10, sel ? f.col : (hov ? '#ffffff44' : '#ffb84d35'), sel ? 2 : 1.1);
-          drawFoeSpecimen(f, 112, ty + 29, .4);
-          txt(f.name, 148, ty + 21, 15, white, 'left', 800);
-          txt(f.role + (slain ? '  ·  Defeated' : ''), 148, ty + 41, 11, slain ? emerald : mut, 'left', 600);
-          tag(f.debut, 472, ty + 29, f.col, 'right', 12);
-        }
+          tag('DYSON WARDENS   (3 BOSSES)', 80, 452 - scrollY, accent, 'left', 11);
+          for (let i = 5; i < CODEX_FOES.length; i++) {
+            const f = CODEX_FOES[i], ty = 468 + (i - 5) * 68 - scrollY;
+            if (ty + 60 < 114 || ty > 642) continue;
+            const sel = codexFoeIdx === i;
+            const hov = hitIn(80, ty, 396, 60, 78, 118, 404, 520, () => { codexFoeIdx = i; });
+            const slain = hasBit('seen_boss', f.variant);
+            box(80, ty, 396, 60, sel ? '#1d243d' : (hov ? '#151c33' : '#0e1427'), 10, sel ? f.col : (hov ? '#ffffff44' : '#ffb84d35'), sel ? 2 : 1.1);
+            drawFoeSpecimen(f, 112, ty + 30, .4);
+            txt(f.name, 148, ty + 22, 15, white, 'left', 800);
+            txt(f.role + (slain ? '  ·  Defeated' : ''), 148, ty + 42, 11, slain ? emerald : mut, 'left', 600);
+            tag(f.debut, 460, ty + 30, f.col, 'right', 12);
+          }
+        });
 
         // Right Tactical Dossier
         const f = CODEX_FOES[codexFoeIdx];
@@ -2597,7 +2679,7 @@
       const seenS = countBits(read('seen_syns'));
       const seenB = countBits(read('seen_boss'));
       tag('CAREER ARCHIVE   ·   MODS ' + seenM + '/' + cards.length + '   ·   SYNERGIES ' + seenS + '/' + SYNERGIES.length + '   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 11);
-      tag('1–4 TABS   ·   ARROWS NAVIGATE   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 11);
+      tag('1–4 TABS   ·   SCROLL / ARROWS   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 11);
     }
 
     function overlay() {
@@ -2662,14 +2744,44 @@
       const b = cv.getBoundingClientRect();
       mx = (e.clientX - b.left) * W / (b.width || W);
       my = (e.clientY - b.top) * H / (b.height || H);
+      if (codexDrag && mode === 'codex') {
+        const dy = my - codexDrag.startY;
+        const ratio = codexDrag.trackSpan > 0 ? codexDrag.max / codexDrag.trackSpan : 0;
+        codexScrollTarget[codexDrag.tab] = clamp(codexDrag.startScroll + dy * ratio, 0, codexDrag.max);
+        codexScroll[codexDrag.tab] = codexScrollTarget[codexDrag.tab];
+      }
     }
     cv.onpointermove = pointer;
     cv.oncontextmenu = e => e.preventDefault();
+    cv.addEventListener('wheel', e => {
+      if (mode !== 'codex') return;
+      e.preventDefault();
+      pointer(e);
+      const zone = codexScrollZones.find(z => over(z.x, z.y, z.w, z.h)) || codexScrollZones[0];
+      if (!zone || zone.max <= 0) return;
+      const step = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaY * .85;
+      codexScrollTarget[zone.tab] = clamp(codexScrollTarget[zone.tab] + step, 0, zone.max);
+    }, { passive: false });
     cv.onpointerdown = e => {
       unlock();
       pointer(e);
       cv.focus();
       try { cv.setPointerCapture(e.pointerId); } catch {}
+      if (mode === 'codex') {
+        for (const z of codexScrollZones) {
+          if (z.bar && over(z.bar.x, z.bar.y, z.bar.w, z.bar.h)) {
+            if (my >= z.bar.thumbY && my <= z.bar.thumbY + z.bar.thumbH) {
+              codexDrag = { tab: z.tab, startY: my, startScroll: codexScroll[z.tab], trackSpan: z.bar.trackSpan, max: z.bar.max };
+            } else {
+              const target = clamp(((my - z.bar.y - z.bar.thumbH * .5) / max(1, z.bar.trackSpan)) * z.bar.max, 0, z.bar.max);
+              codexScrollTarget[z.tab] = target;
+              codexScroll[z.tab] = target;
+              codexDrag = { tab: z.tab, startY: my, startScroll: target, trackSpan: z.bar.trackSpan, max: z.bar.max };
+            }
+            return;
+          }
+        }
+      }
       for (const b of buttons.slice().reverse()) {
         if (over(b.x, b.y, b.w, b.h)) {
           sound(620, .07);
@@ -2682,9 +2794,9 @@
         else held = true;
       }
     };
-    window.onpointerup = window.onpointercancel = () => { held = false; };
+    window.onpointerup = window.onpointercancel = () => { held = false; codexDrag = null; };
     window.onkeydown = e => {
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       unlock();
       keys[e.code] = true;
@@ -2696,18 +2808,25 @@
         if (e.code === 'Escape' || e.code === 'KeyC') closeCodex();
         else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
           codexTab = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+          codexDrag = null;
+        } else if (e.code === 'PageDown' || e.code === 'PageUp') {
+          const maxS = getCodexScrollMax(codexTab);
+          const dir = e.code === 'PageDown' ? 1 : -1;
+          codexScrollTarget[codexTab] = clamp(codexScrollTarget[codexTab] + dir * 260, 0, maxS);
         } else if (codexTab === 0) {
           if (e.code === 'ArrowRight' || e.code === 'KeyD') codexModIdx = (codexModIdx + 1) % cards.length;
           else if (e.code === 'ArrowLeft' || e.code === 'KeyA') codexModIdx = (codexModIdx + cards.length - 1) % cards.length;
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') codexModIdx = (codexModIdx + 3) % cards.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW') codexModIdx = (codexModIdx + cards.length - 3) % cards.length;
-          codexModPage = floor(codexModIdx / 12);
+          ensureCodexVisible(0, codexModIdx);
         } else if (codexTab === 1) {
           if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexSynIdx = (codexSynIdx + 1) % SYNERGIES.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexSynIdx = (codexSynIdx + SYNERGIES.length - 1) % SYNERGIES.length;
+          ensureCodexVisible(1, codexSynIdx);
         } else if (codexTab === 2) {
           if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexFoeIdx = (codexFoeIdx + 1) % CODEX_FOES.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexFoeIdx = (codexFoeIdx + CODEX_FOES.length - 1) % CODEX_FOES.length;
+          ensureCodexVisible(2, codexFoeIdx);
         }
       } else if (e.code === 'KeyC') openCodex();
       else if (e.code === 'Escape' || e.code === 'KeyP') pause();
@@ -2721,7 +2840,7 @@
       }
     };
     window.onkeyup = e => { keys[e.code] = false; };
-    window.onblur = () => { keys = {}; held = false; if (mode === 'play') pause(); };
+    window.onblur = () => { keys = {}; held = false; codexDrag = null; if (mode === 'play') pause(); };
 
     // Main loop
     function frame(now) {
@@ -2763,7 +2882,8 @@
         btn(1056, 16, 102, 34, 'Codex  [C]', () => openCodex());
       }
 
-      cv.style.cursor = buttons.some(b => over(b.x, b.y, b.w, b.h)) ? 'pointer' : mode === 'play' ? 'crosshair' : 'default';
+      const overBar = mode === 'codex' && codexScrollZones.some(z => z.bar && over(z.bar.x, z.bar.y, z.bar.w, z.bar.h));
+      cv.style.cursor = codexDrag ? 'grabbing' : (buttons.some(b => over(b.x, b.y, b.w, b.h)) || overBar) ? 'pointer' : mode === 'play' ? 'crosshair' : 'default';
       requestAnimationFrame(frame);
     }
 
