@@ -31,26 +31,26 @@ const ENDLESS_MODS = [1, 4, 5, 14, 26];
 const NULL_DEAD_MODS = [0, 12, 14, 23];
 
 const SYNERGIES = [
-  { id: 'stormSwarm', a: 2, b: 3, name: 'STORM SWARM', desc: 'Slammer drones discharge Chain Arcs on impact', col: CYAN },
-  { id: 'sunbreaker', a: 1, b: 4, name: 'SUNBREAKER', desc: 'Piercing rails detonate every target they pass through', col: ACCENT, aoe: true },
+  { id: 'stormSwarm', a: 2, b: 3, name: 'STORM SWARM', desc: 'Slammer drones discharge Chain Arcs on impact', col: CYAN, summon: true },
+  { id: 'sunbreaker', a: 1, b: 4, name: 'SUNBREAKER', desc: 'Piercing rails detonate every target they pass through', col: ACCENT, aoe: true, projectile: true },
   { id: 'bladeTempest', a: 6, b: 11, name: 'BLADE TEMPEST', desc: 'Dashing flings Orbit Blades outward in a massive ring', col: VIOLET },
-  { id: 'seekerArc', a: 2, b: 8, name: 'ARC BARRAGE', desc: 'Seeker missiles split into lightning arcs on hit', col: CYAN },
-  { id: 'prismShatter', a: 0, b: 12, name: 'PRISM SHATTER', desc: 'Ricocheting bolts split into 2 angled prism shards', col: CYAN },
+  { id: 'seekerArc', a: 2, b: 8, name: 'ARC BARRAGE', desc: 'Seeker missiles split into lightning arcs on hit', col: CYAN, projectile: true },
+  { id: 'prismShatter', a: 0, b: 12, name: 'PRISM SHATTER', desc: 'Ricocheting bolts split into 2 angled prism shards', col: CYAN, projectile: true },
   { id: 'eventHorizon', a: 9, b: 13, name: 'EVENT HORIZON', desc: 'Gravity Wells tether up to 3 foes & implode on collapse', col: VIOLET, aoe: true },
   { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: ACCENT, aoe: true },
-  { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: EMERALD },
+  { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: EMERALD, summon: true },
   { id: 'thundercrest', a: 6, b: 2, name: 'THUNDERCREST', desc: 'Dashing unleashes a 5-way chain-lightning shock storm', col: '#5cf2ff' },
   { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN, aoe: true },
   { id: 'eclipsePyre', a: 24, b: 25, name: 'ECLIPSE PYRE', desc: 'RF expands +35% w/ -50% self-burn; Null Ray siphons & erupts 110px pyres', col: '#ff66b2', aoe: true }
 ];
 
 const CAPSTONES = [
-  { id: 'capSplit', mod: 0, lvl: 4, name: 'NOVA BARRAGE', desc: 'Every 3rd volley adds +2 heavy solar bolts (+30% dmg)', col: ACCENT },
+  { id: 'capSplit', mod: 0, lvl: 4, name: 'NOVA BARRAGE', desc: 'Every 3rd volley adds +2 heavy solar bolts (+30% dmg)', col: ACCENT, projectile: true },
   { id: 'capPierce', mod: 1, lvl: 4, name: 'ORBITAL PENETRATOR', desc: '+45% damage vs shields & Dyson Wardens', col: CYAN },
   { id: 'capArc', mod: 2, lvl: 4, name: 'TESLA OVERLOAD', desc: 'Chain Arcs deal +35% damage & trigger shock bursts', col: '#5cf2ff' },
   { id: 'capRate', mod: 5, lvl: 4, name: 'HYPER CYCLER', desc: '+25% crit damage & faster Overdrive / Dash cycling', col: ACCENT },
   { id: 'capCrit', mod: 10, lvl: 4, name: 'EXECUTION PROTOCOL', desc: 'Crits hit for 2.95x dmg & restore +2.5% Overdrive', col: EMERALD },
-  { id: 'capRic', mod: 12, lvl: 4, name: 'MIRROR STORM', desc: 'Ricochets gain +30% dmg & +20% speed per bounce', col: CYAN },
+  { id: 'capRic', mod: 12, lvl: 4, name: 'MIRROR STORM', desc: 'Ricochets gain +30% dmg & +20% speed per bounce', col: CYAN, projectile: true },
   { id: 'capShield', mod: 15, lvl: 4, name: 'SOLAR BASTION', desc: '+50% shield regen & +18% weapon dmg while shielded', col: CYAN },
   { id: 'capOver', mod: 21, lvl: 4, name: 'ETERNAL CORONA', desc: '+30% Overdrive weapon dmg & 2x faster nova pulses', col: ACCENT, aoe: true }
 ];
@@ -61,25 +61,25 @@ const PACK_PAL = ['', CYAN, ACCENT, RED, VIOLET, EMERALD, '#8be9ff', '#ff8b3d', 
 const PACK_PAL_MAP = Object.fromEntries(PACK_PAL.map((c, i) => [c.toLowerCase(), i]));
 
 const WEAPONS = [
-  { id: 'pulse', name: 'Pulse Cannon', col: CYAN, dmgMult: 1, rateMult: 1, speed: 840, pierce: 0, bounces: 0, critBonus: 0, life: 1.45 },
-  { id: 'rail', name: 'Raildriver', col: CYAN, dmgMult: 2.35, rateMult: 0.48, speed: 1500, pierce: 2, bounces: 0, critBonus: 0.15, life: 1.15 },
-  { id: 'flak', name: 'Flak Array', col: ACCENT, dmgMult: 0.62, rateMult: 0.64, speed: 760, pierce: 0, bounces: 0, critBonus: 0, life: 0.72, pellets: 5 },
-  { id: 'salvo', name: 'Salvo Launcher', col: EMERALD, dmgMult: 0.88, rateMult: 0.78, speed: 600, pierce: 0, bounces: 0, critBonus: 0, life: 2.1, missiles: 2 },
+  { id: 'pulse', name: 'Pulse Cannon', col: CYAN, projectile: true, dmgMult: 1, rateMult: 1, speed: 840, pierce: 0, bounces: 0, critBonus: 0, life: 1.45 },
+  { id: 'rail', name: 'Raildriver', col: CYAN, projectile: true, dmgMult: 2.35, rateMult: 0.48, speed: 1500, pierce: 2, bounces: 0, critBonus: 0.15, life: 1.15 },
+  { id: 'flak', name: 'Flak Array', col: ACCENT, projectile: true, dmgMult: 0.62, rateMult: 0.64, speed: 760, pierce: 0, bounces: 0, critBonus: 0, life: 0.72, pellets: 5 },
+  { id: 'salvo', name: 'Salvo Launcher', col: EMERALD, projectile: true, dmgMult: 0.88, rateMult: 0.78, speed: 600, pierce: 0, bounces: 0, critBonus: 0, life: 2.1, missiles: 2 },
   { id: 'beam', name: 'Thermal Beam', col: RED, dmgMult: 0.34, rateMult: 3.1, speed: 1600, pierce: 99, bounces: 0, critBonus: 0, life: 0.1, range: 540 },
-  { id: 'disc', name: 'Vortex Disc', col: VIOLET, dmgMult: 1.75, rateMult: 0.62, speed: 580, pierce: 1, bounces: 3, critBonus: 0, life: 2.4, rad: 13 },
-  { id: 'torrent', name: 'Torrent', col: '#8be9ff', dmgMult: 0.45, rateMult: 2.25, speed: 960, pierce: 0, bounces: 0, critBonus: 0, life: 1.35, jitter: 0.075 },
+  { id: 'disc', name: 'Vortex Disc', col: VIOLET, projectile: true, dmgMult: 1.75, rateMult: 0.62, speed: 580, pierce: 1, bounces: 3, critBonus: 0, life: 2.4, rad: 13 },
+  { id: 'torrent', name: 'Torrent', col: '#8be9ff', projectile: true, dmgMult: 0.45, rateMult: 2.25, speed: 960, pierce: 0, bounces: 0, critBonus: 0, life: 1.35, jitter: 0.075 },
   { id: 'arc', name: 'Arc Whip', col: '#5cf2ff', dmgMult: 1.65, rateMult: 1.04, speed: 1200, pierce: 0, bounces: 0, critBonus: 0.10, life: 0.2, range: 430 },
-  { id: 'mortar', name: 'Nova Mortar', col: '#ff8b3d', aoe: true, dmgMult: 2.15, rateMult: 0.56, speed: 520, pierce: 0, bounces: 0, critBonus: 0.05, life: 1.05, rad: 11, blastR: 108 }
+  { id: 'mortar', name: 'Nova Mortar', col: '#ff8b3d', aoe: true, projectile: true, dmgMult: 2.15, rateMult: 0.56, speed: 520, pierce: 0, bounces: 0, critBonus: 0.05, life: 1.05, rad: 11, blastR: 108 }
 ];
 
 const SHIPS = [
   { id: 'vanguard', name: 'Vanguard Mk.I', col: '#9edbff', hull: 110, shield: 0, speedMult: 1, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'specter', name: 'Specter', col: VIOLET, hull: 85, shield: 0, speedMult: 1.22, dashCdMult: 0.72, invAdd: 0.20, dmgTaken: 1, dmgMult: 1.05, critBonus: 0.18, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'bastion', name: 'Bastion', col: ACCENT, hull: 175, shield: 40, speedMult: 0.86, dashCdMult: 1.08, invAdd: 0, dmgTaken: 0.78, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 90, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
-  { id: 'architect', name: 'Architect', col: EMERALD, hull: 115, shield: 0, speedMult: 0.96, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 0.88, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 2, bonusTurrets: 1, constructMult: 1.30, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
+  { id: 'architect', name: 'Architect', col: EMERALD, summon: true, hull: 115, shield: 0, speedMult: 0.96, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 0.88, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 2, bonusTurrets: 1, constructMult: 1.30, shieldRegenMult: 1, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'firefly', name: 'Firefly', col: RED, aoe: true, hull: 120, shield: 0, speedMult: 1.14, dashCdMult: 0.86, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1.1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 55, extraBarrel: 0, autoTrail: true, dashBlast: 65, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'aegis', name: 'Aegis Prism', col: CYAN, aoe: true, hull: 95, shield: 75, speedMult: 1.04, dashCdMult: 1, invAdd: 0, dmgTaken: 1, dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 2.0, ramDmg: 30, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
-  { id: 'hyperion', name: 'Hyperion', col: '#ffd452', hull: 125, shield: 0, speedMult: 0.94, dashCdMult: 1.05, invAdd: 0, dmgTaken: 1, dmgMult: 1.20, critBonus: 0, overRate: 1.35, overDur: 2.0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 40, extraBarrel: 1, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
+  { id: 'hyperion', name: 'Hyperion', col: '#ffd452', projectile: true, hull: 125, shield: 0, speedMult: 0.94, dashCdMult: 1.05, invAdd: 0, dmgTaken: 1, dmgMult: 1.20, critBonus: 0, overRate: 1.35, overDur: 2.0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 40, extraBarrel: 1, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: false },
   { id: 'valkyrie', name: 'Valkyrie', col: '#ff66b2', aoe: true, hull: 105, shield: 0, speedMult: 1.12, dashCdMult: 0.85, invAdd: 0.08, dmgTaken: 1, dmgMult: 1.05, critBonus: 0.08, overRate: 1.18, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1, ramDmg: 45, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 3, dashArc: true, pdLaser: false },
   { id: 'titan', name: 'Titan', col: '#63a4ff', hull: 210, shield: 60, speedMult: 0.82, dashCdMult: 1.15, invAdd: 0, dmgTaken: 0.70, dmgMult: 1.25, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0, constructMult: 1, shieldRegenMult: 1.25, ramDmg: 105, extraBarrel: 0, autoTrail: false, dashBlast: 0, vampHeal: 0, dashArc: false, pdLaser: true }
 ];
