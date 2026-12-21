@@ -144,8 +144,8 @@
         lighting: q >= 56, // dynamic light pools on arena deck
         trails: q >= 56 ? 2 : q >= 26 ? 1 : 0, // 1 ribbons, 2 ribbons + dash ghosts + debris shards + smoke
         chroma: q >= 72, // brief RGB split on heavy impacts & Overdrive
-        fxCap: Math.round(180 + u * 970),
-        fxScale: 0.55 + u * 0.90,
+        fxCap: Math.round(140 + u * 340),
+        fxScale: 0.55 + u * 0.70,
         debrisCap: q >= 56 ? (q >= 86 ? 90 : 54) : (q >= 26 ? 24 : 0),
         hudGlass: q >= 26
       };
@@ -319,6 +319,7 @@
       if (s) { c.strokeStyle = s; c.lineWidth = w; c.stroke(); }
     }
     function box(x, y, w, h, f, r = 0, s, l) {
+      if (!r && !s && f) { c.fillStyle = f; c.fillRect(x, y, w, h); return; }
       c.beginPath(); c.roundRect(x, y, w, h, r); paint(f, s, l);
     }
     function dot(x, y, r, f, s, w) {
@@ -4135,28 +4136,64 @@
         line(bm.x1, bm.y1, bm.x2, bm.y2, white, max(1.3, bm.w * .38 * u));
         bLine(bm.x1, bm.y1, bm.x2, bm.y2, bm.col, bm.w * 2.1 * u, 0.9 * u);
       }
-      for (const f of fx) {
+      // Batched sparks & embers (cuts ~2,200 per-particle beginPath/stroke calls down to ~10!)
+      const sparkCols = Object.create(null);
+      const allowSparkBloom = gfxQ >= 56 && fx.length <= 220 && shots.length <= 80;
+      const whiteSparks = [];
+      for (let i = 0; i < fx.length; i++) {
+        const f = fx[i];
         if (f.kind === 'smoke') continue;
         if (mode === 'play') {
           f.x += f.vx * dt; f.y += f.vy * dt;
           if (f.kind === 'ember') { f.vx *= .965; f.vy *= .965; } else { f.vx *= .982; f.vy *= .982; }
           f.l -= dt;
         }
-        const a = clamp(f.l * 2.7);
-        c.globalAlpha = a;
+        if (f.l <= 0) continue;
         if (f.kind === 'ember') {
-          const tw = 0.65 + 0.35 * sin(t * 24 + f.x);
-          dot(f.x, f.y, f.r * (0.85 + 0.4 * tw), f.col);
-          if (gfxQ >= 56 && f.r > 1.7) dot(f.x, f.y, f.r * 0.45, white);
+          const a = clamp(f.l * 2.7);
+          const sz = f.r * (0.95 + 0.3 * sin(t * 24 + f.x));
+          c.globalAlpha = a;
+          c.fillStyle = f.col;
+          c.fillRect(f.x - sz, f.y - sz, sz * 2, sz * 2);
+          if (gfxQ >= 56 && f.r > 1.7) {
+            c.fillStyle = white;
+            c.fillRect(f.x - sz * 0.45, f.y - sz * 0.45, sz * 0.9, sz * 0.9);
+          }
         } else {
-          const tx = f.x - f.vx * .042, ty = f.y - f.vy * .042;
-          line(f.x, f.y, tx, ty, f.col, f.r);
-          if (gfxQ >= 56 && a > 0.35) {
-            line(f.x, f.y, f.x - f.vx * .014, f.y - f.vy * .014, white, max(0.8, f.r * 0.55));
-            if (f.r >= 2.2) bGlow(f.x, f.y, f.r * 4.5, f.col, a * 0.42);
+          const bucket = sparkCols[f.col] || (sparkCols[f.col] = []);
+          bucket.push(f);
+          if (gfxQ >= 56 && f.l > 0.14) {
+            whiteSparks.push(f);
+            if (allowSparkBloom && f.r >= 2.2) bGlow(f.x, f.y, f.r * 4.5, f.col, clamp(f.l * 2.7) * 0.42);
           }
         }
       }
+      c.globalAlpha = 0.85;
+      c.lineWidth = 2.0;
+      for (const col in sparkCols) {
+        const arr = sparkCols[col];
+        c.beginPath();
+        for (let i = 0; i < arr.length; i++) {
+          const f = arr[i];
+          c.moveTo(f.x, f.y);
+          c.lineTo(f.x - f.vx * .042, f.y - f.vy * .042);
+        }
+        c.strokeStyle = col;
+        c.stroke();
+      }
+      if (whiteSparks.length) {
+        c.globalAlpha = 0.72;
+        c.beginPath();
+        for (let i = 0; i < whiteSparks.length; i++) {
+          const f = whiteSparks[i];
+          c.moveTo(f.x, f.y);
+          c.lineTo(f.x - f.vx * .014, f.y - f.vy * .014);
+        }
+        c.strokeStyle = white;
+        c.lineWidth = 1.1;
+        c.stroke();
+      }
+      c.globalAlpha = 1;
       const simpleRings = rings.length > 16;
       for (const r of rings) {
         if (mode === 'play') {
@@ -4173,25 +4210,47 @@
           bRing(r.x, r.y, r.r, r.col, r.w * 2.2, u * 0.8);
         }
       }
-      for (const a of arcs) {
-        if (mode === 'play') a.l -= dt;
-        const u = clamp(a.l / a.maxL);
-        c.globalAlpha = u;
-        const drawPath = (pts, col, w) => {
-          c.beginPath();
-          pts.forEach((pt, idx) => idx === 0 ? c.moveTo(pt.x, pt.y) : c.lineTo(pt.x, pt.y));
-          paint(null, col, w);
+      if (arcs.length) {
+        // Batched Chain Lightning render (~5 strokes total instead of 5×52=260!)
+        const arcCols = Object.create(null);
+        const arcStride = arcs.length > 24 ? 2 : 1;
+        for (let ai = 0; ai < arcs.length; ai++) {
+          const a = arcs[ai];
+          if (mode === 'play') a.l -= dt;
+          if (a.l <= 0) continue;
+          const bucket = arcCols[a.col] || (arcCols[a.col] = []);
+          bucket.push(a);
+          if (gfx.bloom && ai % arcStride === 0 && a.pts.length >= 2) {
+            bLine(a.pts[0].x, a.pts[0].y, a.pts[a.pts.length - 1].x, a.pts[a.pts.length - 1].y, a.col, 6, clamp(a.l / a.maxL) * 0.72);
+          }
+        }
+        const tracePts = pts => {
+          c.moveTo(pts[0].x, pts[0].y);
+          for (let j = 1; j < pts.length; j++) c.lineTo(pts[j].x, pts[j].y);
         };
-        if (gfxQ >= 45) drawPath(a.pts, a.col + '66', 6.5);
-        drawPath(a.pts, a.col, 2.5);
-        drawPath(a.pts, white, 1.1);
-        if (a.branch && gfxQ >= 56) {
-          drawPath(a.branch, a.col, 1.6);
-          drawPath(a.branch, white, 0.7);
+        for (const col in arcCols) {
+          const arr = arcCols[col];
+          c.beginPath();
+          for (let i = 0; i < arr.length; i++) tracePts(arr[i].pts);
+          if (gfxQ >= 45) { c.globalAlpha = 0.36; paint(null, col, 6.2); }
+          c.globalAlpha = 0.88;
+          paint(null, col, 2.4);
+          c.globalAlpha = 0.82;
+          paint(null, white, 1.05);
+          if (gfxQ >= 56) {
+            let hasBr = false;
+            c.beginPath();
+            for (let i = 0; i < arr.length; i++) {
+              if (arr[i].branch) { tracePts(arr[i].branch); hasBr = true; }
+            }
+            if (hasBr) {
+              c.globalAlpha = 0.72;
+              paint(null, col, 1.5);
+              paint(null, white, 0.7);
+            }
+          }
         }
-        if (gfx.bloom && a.pts.length >= 2) {
-          bLine(a.pts[0].x, a.pts[0].y, a.pts[a.pts.length - 1].x, a.pts[a.pts.length - 1].y, a.col, 6, u * 0.75);
-        }
+        c.globalAlpha = 1;
       }
       for (const mf of muzzles) {
         if (mode === 'play') mf.l -= dt;
@@ -4314,22 +4373,25 @@
         bGlow(sx - 148, sy - 98, 150, '#ffb84d', isTitleView ? 0.55 : 0.25);
       }
 
-      // Multi-layer twinkling parallax starfield
+      // Multi-layer twinkling parallax starfield (fast fillRect — zero per-star arc paths!)
       if (gfx.parallax >= 1) {
         const count = gfx.parallax >= 2 ? pStars.length : 72;
+        const baseA = isTitleView ? 0.85 : 0.62;
         for (let i = 0; i < count; i++) {
           const st = pStars[i];
           const px0 = (st.x - camX * st.depth * 1.4 - t * 6 * st.depth + W * 4) % W;
           const py0 = (st.y - camY * st.depth * 1.4 + H * 4) % H;
-          const tw = 0.45 + 0.55 * sin(t * st.sp + st.tw);
-          c.globalAlpha = tw * (isTitleView ? 0.85 : 0.62);
-          dot(px0, py0, st.sz, st.col);
+          const sz = st.sz;
+          c.globalAlpha = (0.45 + 0.55 * sin(t * st.sp + st.tw)) * baseA;
+          c.fillStyle = st.col;
+          c.fillRect(px0 - sz, py0 - sz, sz * 2, sz * 2);
         }
         c.globalAlpha = 1;
       }
 
-      // Drifting luminous solar embers & coronal dust motes
+      // Drifting luminous solar embers & coronal dust motes (fast fillRect, skip dust glow during heavy combat!)
       const moteCount = gfx.parallax >= 2 ? solarMotes.length : (gfx.parallax >= 1 ? 32 : 24);
+      const showMoteGlow = gfx.parallax >= 2 && (isTitleView || !shots || shots.length <= 60);
       c.save();
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < moteCount; i++) {
@@ -4337,9 +4399,11 @@
         const mx0 = (m.x + t * m.vx - camX * 1.6 + W * 8) % W;
         const my0 = (m.y + t * m.vy + sin(t * 1.2 + m.ph) * 14 - camY * 1.6 + H * 8) % H;
         const a = (0.3 + 0.55 * (0.5 + 0.5 * sin(t * 2.5 + m.ph))) * (isTitleView ? 0.9 : 0.7);
+        const sz = m.sz;
         c.globalAlpha = a;
-        dot(mx0, my0, m.sz, m.col);
-        if (gfx.parallax >= 2 && m.sz > 1.8) glow(mx0, my0, m.sz * 5, m.col + '55');
+        c.fillStyle = m.col;
+        c.fillRect(mx0 - sz, my0 - sz, sz * 2, sz * 2);
+        if (showMoteGlow && sz > 1.8) glow(mx0, my0, sz * 5, m.col + '55');
       }
       c.restore();
       c.globalAlpha = 1;
@@ -4379,7 +4443,7 @@
       if (gfx.grid >= 1) {
         c.save();
         c.globalAlpha = gfx.grid >= 2 ? 0.92 : 0.55;
-        c.drawImage(hexGridCv, -camX * 0.35, -camY * 0.35);
+        c.drawImage(hexGridCv, round(-camX * 0.35), round(-camY * 0.35));
         c.restore();
       }
 
@@ -4621,11 +4685,13 @@
         }
       }
 
-      // Shots (Additive Luminous Visuals + Adaptive LOD when >100 projectiles for smooth 60 FPS!)
+      // Shots (Additive Luminous Visuals + Color-Batched Streak Rendering when >50 projectiles!)
       c.save();
       c.globalCompositeOperation = 'lighter';
-      const fastShots = shots.length > 100;
-      const bloomStride = shots.length > 260 ? 8 : (fastShots ? 4 : 1);
+      const fastShots = shots.length > 50;
+      const bloomStride = shots.length > 180 ? 8 : (fastShots ? 4 : 1);
+      const batchOuter = fastShots ? Object.create(null) : null;
+      const batchWhite = fastShots ? [] : null;
       for (let si = 0; si < shots.length; si++) {
         const b = shots[si];
         const col = b.col || (b.homing ? accent : (overTimer > 0 ? accent : cyan));
@@ -4645,22 +4711,26 @@
             dot(0, 0, 5.5, accent, white, 1.4);
           });
           bGlow(b.x, b.y, 32, '#ff8b3d', 0.9);
+        } else if (fastShots) {
+          // Ultra-fast batched streaks (250+ rail/bolt/flak/salvo shots rendered in ~4 strokes total!)
+          const ca = cos(b.a), sa = sin(b.a);
+          const len = b.kind === 'rail' ? 44 : b.kind === 'flak' ? 14 : b.kind === 'salvo' ? 18 : 22;
+          const wLen = b.kind === 'rail' ? 30 : 8;
+          const tx = b.x - ca * len, ty = b.y - sa * len;
+          const arr = batchOuter[col] || (batchOuter[col] = []);
+          arr.push(b.x, b.y, tx, ty);
+          batchWhite.push(b.x, b.y, b.x - ca * wLen, b.y - sa * wLen);
+          if (si % bloomStride === 0) {
+            if (b.kind === 'rail') bLine(b.x, b.y, tx, ty, col, 5.5, 0.85);
+            else bGlow(b.x, b.y, 14, col, 0.48);
+          }
         } else if (b.kind === 'rail') {
           const tx = b.x - cos(b.a) * 46, ty = b.y - sin(b.a) * 46;
-          if (!fastShots) {
-            glow(b.x, b.y, 24, col + 'aa');
-            line(b.x, b.y, tx, ty, col + '77', 7.5);
-          }
+          glow(b.x, b.y, 24, col + 'aa');
+          line(b.x, b.y, tx, ty, col + '77', 7.5);
           line(b.x, b.y, tx, ty, col, 4.2);
           line(b.x, b.y, b.x - cos(b.a) * 32, b.y - sin(b.a) * 32, white, 1.8);
-          if (si % bloomStride === 0) bLine(b.x, b.y, tx, ty, col, 5.5, 0.85);
-        } else if (fastShots) {
-          // Fast Adaptive LOD for 250-2000+ bullet storms: crisp streaks, zero per-shot glow stamps
-          const len = b.kind === 'flak' ? 13 : b.kind === 'salvo' ? 18 : 21;
-          const tx = b.x - cos(b.a) * len, ty = b.y - sin(b.a) * len;
-          line(b.x, b.y, tx, ty, col, b.homing ? 3.8 : 3.2);
-          line(b.x, b.y, b.x - cos(b.a) * 7, b.y - sin(b.a) * 7, white, 1.6);
-          if (si % bloomStride === 0) bGlow(b.x, b.y, 14, col, 0.48);
+          bLine(b.x, b.y, tx, ty, col, 5.5, 0.85);
         } else if (b.kind === 'salvo') {
           const tx = b.x - cos(b.a) * 20, ty = b.y - sin(b.a) * 20;
           line(b.x, b.y, tx, ty, col + '66', 4.5);
@@ -4681,6 +4751,29 @@
           line(b.x, b.y, tx, ty, col, b.homing ? 4.2 : 3.4);
           dot(b.x, b.y, 3.0, white);
           bGlow(b.x, b.y, 16, col, 0.55);
+        }
+      }
+      if (fastShots) {
+        c.lineWidth = 3.8;
+        for (const col in batchOuter) {
+          const arr = batchOuter[col];
+          c.beginPath();
+          for (let i = 0; i < arr.length; i += 4) {
+            c.moveTo(arr[i], arr[i + 1]);
+            c.lineTo(arr[i + 2], arr[i + 3]);
+          }
+          c.strokeStyle = col;
+          c.stroke();
+        }
+        if (batchWhite.length) {
+          c.beginPath();
+          for (let i = 0; i < batchWhite.length; i += 4) {
+            c.moveTo(batchWhite[i], batchWhite[i + 1]);
+            c.lineTo(batchWhite[i + 2], batchWhite[i + 3]);
+          }
+          c.strokeStyle = white;
+          c.lineWidth = 1.7;
+          c.stroke();
         }
       }
       c.restore();
