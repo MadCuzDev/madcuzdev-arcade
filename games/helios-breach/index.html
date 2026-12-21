@@ -2225,6 +2225,30 @@
       choices = kind === 'weapon' ? weaponChoices : kind === 'ship' ? shipChoices : modChoices;
     }
 
+    function skipGearDraft() {
+      if (mode !== 'draft') return;
+      if (draftKind !== 'weapon' && draftKind !== 'ship') return;
+      if (coop.active) {
+        if (!coop.myDraftDone) coopAct('draft_skip');
+        return;
+      }
+      if (draftKind === 'weapon') {
+        if (draftLocked) draftCount = max(draftCount, 1);
+        draftKind = 'ship';
+        choices = shipChoices;
+        say('KEPT ' + curWeapon().name.toUpperCase() + '  ·  SHIP HULL UPGRADE');
+      } else if (draftKind === 'ship') {
+        if (draftLocked) {
+          draftCount = max(draftCount, 2);
+          draftLocked = false;
+        }
+        draftKind = 'mod';
+        choices = modChoices;
+        say('KEPT ' + curShip().name.toUpperCase() + '  ·  MOD UPGRADE');
+      }
+      sound(360, .09, 'triangle', .035, 520);
+    }
+
     function rollSoloModChoices(prev = []) {
       const allEligible = mods.map((_, i) => i).filter(i => mods[i] < caps[i] || ENDLESS_MODS.includes(i));
       const nonBanished = allEligible.filter(i => !banishedMods.has(i));
@@ -6257,7 +6281,7 @@
         tag('GEAR DRAFT & CORE SYSTEMS', 104, 320, accent, 'left', 12);
 
         const specs = [
-          ['Weapon → Ship → Mods', 'Breach 01 unlocks your Weapon, Breach 02 unlocks your Ship Hull, and Breach 03+ drafts stackable Mods. You can only equip 1 Weapon & 1 Ship at once.', cyan],
+          ['Weapon → Ship → Mods', 'Breach 01 offers your Weapon, Breach 02 offers your Ship Hull (either can be skipped directly to the next tier), and Breach 03+ drafts stackable Mods.', cyan],
           ['Mid-Run Gear Swapping', 'On any Mod draft screen, click Swap Weapon or Swap Ship at the bottom to trade that upgrade for new hardware. All accumulated mods carry over.', emerald],
           ['Online 2P Co-op & Revives', 'Create or join a 4-letter Room Code for server-synced 2-player co-op. Each pilot builds their own loadout; fly inside a downed wingman\'s beacon to revive.', cyan],
           ['Solar Overdrive (Q) & Chain', 'Overdrive charges on kills for Hyper-Fire + bullet clear. Rapid kills within 2.6s stack Chain up to ×25 (+10% score per stack).', accent]
@@ -6681,13 +6705,16 @@
         }
         tag('R REROLL   ·   BANISHES LEFT: ' + banishes + ' (SHIFT+1/2/3)   ·   C CODEX', 640, 632, mut, 'center', 12);
       } else {
+        const skipLbl = draftKind === 'weapon' ? 'Skip Weapon  →  Ship Hull  [S]' : 'Skip Ship  →  Mod Upgrade  [S]';
+        const skipCol = draftKind === 'weapon' ? violet : accent;
+        btn(278, 554, 348, 46, skipLbl, skipGearDraft, false, skipCol);
         if (rerolls > 0) {
-          btn(472, 554, 336, 46, rerollLbl, rerollDraft, false, emerald);
+          btn(654, 554, 348, 46, rerollLbl, rerollDraft, false, emerald);
         } else {
-          box(472, 554, 336, 46, '#0b1222aa', 8, '#ffffff1a', 1);
-          txt(rerollLbl, 640, 577, 14, '#5a6b86', 'center', 700);
+          box(654, 554, 348, 46, '#0b1222aa', 8, '#ffffff1a', 1);
+          txt(rerollLbl, 828, 577, 14, '#5a6b86', 'center', 700);
         }
-        tag('YOU CAN SWAP YOUR WEAPON OR SHIP LATER FROM ANY MOD DRAFT   ·   PRESS C FOR CODEX', 640, 626, mut, 'center', 12);
+        tag('S SKIP TO NEXT UPGRADE   ·   R REROLL   ·   SWAP GEAR LATER FROM ANY MOD DRAFT   ·   C CODEX', 640, 626, mut, 'center', 12);
       }
     }
 
@@ -6836,7 +6863,12 @@
           else draft(idx);
         }
         else if (e.code === 'KeyR') rerollDraft();
-        else if (!draftLocked && (e.code === 'KeyB' || e.code === 'Tab')) {
+        else if (e.code === 'KeyS' && (draftKind === 'weapon' || draftKind === 'ship')) {
+          skipGearDraft();
+        } else if (draftLocked && e.code === 'Tab' && (draftKind === 'weapon' || draftKind === 'ship')) {
+          e.preventDefault();
+          skipGearDraft();
+        } else if (!draftLocked && (e.code === 'KeyB' || e.code === 'Tab')) {
           setDraftKind('mod');
         }
       } else if (mode === 'play') {

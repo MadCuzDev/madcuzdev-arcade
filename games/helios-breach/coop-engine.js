@@ -556,6 +556,26 @@ class CoopRoom {
     p.choices = kind === 'weapon' ? p.weaponChoices : kind === 'ship' ? p.shipChoices : p.modChoices;
   }
 
+  skipDraft(slot) {
+    if (this.mode !== 'draft') return;
+    const p = this.pilots[slot];
+    if (!p || !p.connected || p.draftDone) return;
+    if (p.draftKind === 'weapon') {
+      if (p.draftLocked) p.draftCount = max(p.draftCount, 1);
+      p.draftKind = 'ship';
+      p.choices = p.shipChoices;
+      this.sound(360, 0.09, 'triangle', 0.035, 520);
+    } else if (p.draftKind === 'ship') {
+      if (p.draftLocked) {
+        p.draftCount = max(p.draftCount, 2);
+        p.draftLocked = false;
+      }
+      p.draftKind = 'mod';
+      p.choices = p.modChoices;
+      this.sound(360, 0.09, 'triangle', 0.035, 520);
+    }
+  }
+
   rerollDraft(slot) {
     if (this.mode !== 'draft') return;
     const p = this.pilots[slot];

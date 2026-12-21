@@ -515,6 +515,9 @@
         } else if (msg.a === 'draft_kind') {
           room.setDraftKind(slot, msg.kind);
           this._broadcastRoom(true);
+        } else if (msg.a === 'draft_skip') {
+          room.skipDraft(slot);
+          this._broadcastRoom(true);
         } else if (msg.a === 'reroll') {
           room.rerollDraft(slot);
           this._broadcastRoom(true);

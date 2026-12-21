@@ -295,6 +295,9 @@ wss.on('connection', ws => {
       } else if (msg.a === 'draft_kind') {
         room.setDraftKind(meta.slot, msg.kind);
         broadcastRoom(entry);
+      } else if (msg.a === 'draft_skip') {
+        room.skipDraft(meta.slot);
+        broadcastRoom(entry);
       } else if (msg.a === 'reroll') {
         room.rerollDraft(meta.slot);
         broadcastRoom(entry);
