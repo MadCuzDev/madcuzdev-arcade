@@ -733,13 +733,15 @@
       ['Volatile Mines', 'Drop magnetic proximity mines', 'Explode in wide 135px plasma blasts.', red],
       ['Overdrive Core', '+1.6s Overdrive & pulsing novas', 'Starts every breach +20% Q charged.', accent],
       ['Vortex Magnet', 'Kills drop magnetic nano-orbs', 'Orbs heal, charge Q & grant Fury.', violet],
-      ['Twin Rearguns', '+2 synchronized rear/flank bolts', 'Covers your flank while kiting.', cyan]
+      ['Twin Rearguns', '+2 synchronized rear/flank bolts', 'Covers your flank while kiting.', cyan],
+      ['Null Core', 'Disables gun · +85% all other dmg', '+35% autonomous speed & 620px Null Ray.', '#e879f9']
     ];
     const caps = [
       4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
-      4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4
+      4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1
     ];
     const ENDLESS_MODS = [1, 4, 5, 14];
+    const NULL_DEAD_MODS = [0, 12, 14, 23];
 
     // Duo-Synergy Evolutions (auto-awaken when both mods are drafted!)
     const SYNERGIES = [
@@ -1094,6 +1096,12 @@
         detail: 'Mounts synchronized aft and flank emitters that fire extra bolts behind your ship on every primary volley.',
         stats: [['Rear Bolts', '+2 synchronized bolts per stack'], ['Bolt Scaling', 'Full Pierce, Ricochet & Crit'], ['Coverage', 'Rear & diagonal flank arcs'], ['Max Stacks', '4']],
         tip: 'Deletes pursuing Darts while you focus fire on Wardens—inherits Prism Ricochet and Sunbreaker.'
+      },
+      {
+        role: 'Keystone', endless: false,
+        detail: 'Permanently disables primary weapon firing (LMB/Auto-Fire, Twin Rearguns & Solar Lance) to massively supercharge all autonomous systems and ignite a built-in 620px passive Null Ray.',
+        stats: [['Non-Weapon Dmg', '+85% global multiplier (×1.85)'], ['Auto Cadence', '+35% faster drones, turrets, seekers & CDs'], ['Passive Emitter', '620px auto Null Ray (every 0.48s)'], ['Max Stacks', '1 (Unique Keystone)']],
+        tip: 'Build-defining autonomous keystone: dominates with Architect, Slammer Wing, Phantom Turret, Seeker Swarm, Orbit Blades, Cryo Halo, and Blink Nova.'
       }
     ];
 
@@ -2108,7 +2116,7 @@
         sh: sh.shield, maxSh: sh.shield, shDelay: 0,
         cd: 0, inv: 1.2, dash: 0, fire: 0, seek: 1,
         wellCd: 1.2, mineCd: 1.4, trailCd: 0,
-        pdCd: 0.8, frostCd: 0.9,
+        pdCd: 0.8, frostCd: 0.9, nullCd: 0.15,
         volleyNum: 0, fury: 0, overPulse: 0, beamHeat: 0,
         over: 0 // 0..100 Q overdrive meter
       };
@@ -2211,9 +2219,12 @@
     }
 
     function rollSoloModChoices(prev = []) {
+      const hasNull = mods[24] > 0;
       const allEligible = mods.map((_, i) => i).filter(i => mods[i] < caps[i] || ENDLESS_MODS.includes(i));
-      const nonBanished = allEligible.filter(i => !banishedMods.has(i));
-      const eligible = nonBanished.length >= 3 ? nonBanished : allEligible;
+      const nonDead = hasNull ? allEligible.filter(i => !NULL_DEAD_MODS.includes(i)) : allEligible;
+      const basePool = nonDead.length >= 3 ? nonDead : allEligible;
+      const nonBanished = basePool.filter(i => !banishedMods.has(i));
+      const eligible = nonBanished.length >= 3 ? nonBanished : basePool;
       let fresh = eligible.filter(i => !prev.includes(i));
       const fallback = eligible.filter(i => prev.includes(i));
       const out = [];
@@ -2271,9 +2282,9 @@
       const modId = choices[idx];
       banishedMods.add(modId);
       banishes--;
-      const allEligible = mods.map((_, i) => i).filter(i => mods[i] < caps[i] || ENDLESS_MODS.includes(i));
+      const allEligible = mods.map((_, i) => i).filter(i => (mods[i] < caps[i] || ENDLESS_MODS.includes(i)) && !(mods[24] > 0 && NULL_DEAD_MODS.includes(i)));
       const pool = allEligible.filter(i => !banishedMods.has(i) && !modChoices.includes(i));
-      const fallback = allEligible.filter(i => !modChoices.includes(i));
+      const fallback = mods.map((_, i) => i).filter(i => (mods[i] < caps[i] || ENDLESS_MODS.includes(i)) && !modChoices.includes(i));
       const src = pool.length ? pool : fallback;
       if (src.length) {
         modChoices[idx] = src[floor(random() * src.length)];
@@ -2336,6 +2347,10 @@
         markBit('seen_mods', k);
         if (k === 7) p.max += 25;
         if (k === 15) { p.maxSh += 35; p.sh = min(p.maxSh, p.sh + 35); }
+        if (k === 24) {
+          p.nullCd = 0.12;
+          announceSynergy('KEYSTONE ONLINE  //  NULL CORE  —  PRIMARY GUN DISABLED · +85% ALL OTHER DMG');
+        }
         checkSynergies();
         sound(520, .18, 'triangle', .06, 860);
       }
@@ -2386,7 +2401,7 @@
       p.vy = sin(a) * 980;
       p.dash = .17;
       p.inv = .36 + sh.invAdd;
-      p.cd = (1.65 / (1 + mods[6] * .28)) * sh.dashCdMult * (sh.id === 'firefly' && overTimer > 0 ? .60 : 1);
+      p.cd = ((1.65 / (1 + mods[6] * .28)) * sh.dashCdMult * (sh.id === 'firefly' && overTimer > 0 ? .60 : 1)) / (mods[24] > 0 ? 1.35 : 1);
       spawnGhost(ox, oy, aim, shipId, overTimer > 0 ? accent : sh.col);
       burst(ox, oy, overTimer > 0 ? accent : sh.col, 10, 170, 2.2);
       sound(185, .22, 'sawtooth', .045, 920);
@@ -2502,6 +2517,8 @@
       if (mods[1] >= 4 && (e.sh > 0 || e.boss)) rawDmg *= 1.45;
       // Capstone: Solar Bastion (Aegis Capacitor Lv.4) +18% dmg while shielded
       if (mods[15] >= 4 && p && p.sh > 0) rawDmg *= 1.18;
+      // Keystone: Null Core (primary weapon disabled -> +85% damage to ALL non-weapon sources!)
+      if (mods[24] > 0) rawDmg *= 1.85;
 
       const critChance = min(.95, mods[10] * .20 + curShip().critBonus + critBonus);
       const isCrit = forceCrit || (critChance > 0 && random() < critChance);
@@ -2794,12 +2811,13 @@
       runStats.runTime += dt;
       chainTime -= dt;
       if (chainTime < 0) combo = 0;
+      const nullSpd = mods[24] > 0 ? 1.35 : 1;
       if (overTimer > 0) {
         overTimer -= dt;
         // Overdrive Core periodic solar pulses (Eternal Corona Lv.4 = 2x pulse rate & 1.55x dmg!)
         if (mods[21] > 0 && (p.overPulse -= dt) <= 0) {
           const eternalCap = mods[21] >= 4;
-          p.overPulse = eternalCap ? 0.6 : 1.2;
+          p.overPulse = (eternalCap ? 0.6 : 1.2) / nullSpd;
           const pDmg = (55 + mods[21] * 22) * (eternalCap ? 1.55 : 1);
           shockwave(p.x, p.y, eternalCap ? 290 : 250, accent, eternalCap ? 3.5 : 3, .36);
           for (const e of foes) {
@@ -2815,7 +2833,7 @@
       }
       if (bladeFlare > 0) bladeFlare = max(0, bladeFlare - dt * 1.4);
 
-      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay', 'pdCd', 'frostCd']) p[k] -= dt;
+      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay', 'pdCd', 'frostCd', 'nullCd']) p[k] -= dt;
       aim = atan2(my - p.y, mx - p.x);
 
       // Shield regeneration (Aegis Capacitor and/or Shield Ship Hulls; Solar Bastion Lv.4 = 1.5x regen)
@@ -2865,7 +2883,8 @@
       // Primary weapons (+ Weapon Archetypes + Ship Hull bonus + Twin Rearguns + Solar Lance)
       const overMult = overTimer > 0 ? (1.55 + mods[21] * .15) : 1;
       const furyMult = p.fury > 0 ? 1.20 : 1;
-      const firingNow = held || keys.KeyJ || autoFireOn;
+      const weaponDisabled = mods[24] > 0;
+      const firingNow = !weaponDisabled && (held || keys.KeyJ || autoFireOn);
       // Thermal Beam continuous heat ramp (0..1 => up to +75% dmg + wider/hotter beam!)
       if (wp.id === 'beam' && firingNow) {
         p.beamHeat = min(1, (p.beamHeat || 0) + dt * .55);
@@ -3052,9 +3071,27 @@
         }
       }
 
+      // Null Core passive long-range Null Ray emitter (620px auto-lock steady backup damage!)
+      if (mods[24] > 0 && p.nullCd <= 0 && foes.length) {
+        let best = null, bestD2 = 620 * 620;
+        for (const e of foes) {
+          if (e.h <= 0) continue;
+          const d2 = dist2(p, e);
+          if (d2 < bestD2) { bestD2 = d2; best = e; }
+        }
+        if (best) {
+          p.nullCd = 0.48 / ((1 + mods[5] * .14) * (overTimer > 0 ? 1.35 : 1) * furyMult);
+          const nullDmg = (22 + wave * 1.8) * (1 + .22 * mods[1]);
+          beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: 4.6, col: '#e879f9', l: .12, maxL: .12 });
+          damage(best, nullDmg, false, '#e879f9');
+          burst(best.x, best.y, '#e879f9', 4, 105);
+          sound(690, .06, 'sine', .022, 420);
+        }
+      }
+
       // Seeker Swarm missiles
       if (p.seek <= 0 && mods[8] > 0 && foes.length) {
-        p.seek = 1.05 / (1 + mods[5] * .12);
+        p.seek = 1.05 / ((1 + mods[5] * .12) * nullSpd);
         const n = mods[8] * 2;
         for (let i = 0; i < n; i++) {
           fireShot(aim + rnd(-.85, .85), true, 1);
@@ -3064,7 +3101,7 @@
 
       // Gravity Well deployment
       if (mods[13] > 0 && p.wellCd <= 0 && foes.length) {
-        p.wellCd = 4.4 / (1 + mods[13] * .12);
+        p.wellCd = 4.4 / ((1 + mods[13] * .12) * nullSpd);
         let target = foes[0], bestD = 9999;
         for (const e of foes) {
           if (e.h <= 0) continue;
@@ -3148,7 +3185,7 @@
 
       // Volatile Mines deployment & detonation
       if (mods[20] > 0 && p.mineCd <= 0 && mines.length < 4 + mods[20] * 2) {
-        p.mineCd = 1.7 / (1 + mods[20] * .12);
+        p.mineCd = 1.7 / ((1 + mods[20] * .12) * nullSpd);
         mines.push({
           x: p.x + rnd(-18, 18), y: p.y + rnd(-18, 18),
           r: 135 + mods[20] * 12,
@@ -3199,7 +3236,7 @@
           }
         }
         if (sfActive && p.frostCd <= 0) {
-          p.frostCd = 1.1;
+          p.frostCd = 1.1 / nullSpd;
           shockwave(p.x, p.y, haloR, cyan, 2.4, .32, false);
           for (const e of foes) {
             if (e.h <= 0) continue;
@@ -3279,7 +3316,7 @@
             // Ricochet off!
             d.vx = -cos(a) * 320 + rnd(-120, 120);
             d.vy = -sin(a) * 320 + rnd(-120, 120);
-            d.cd = .34;
+            d.cd = .34 / nullSpd;
           }
         } else {
           // Orbit player eagerly
@@ -3315,7 +3352,7 @@
           if (tr.cd <= 0) {
             const podDmg = (22 + mods[19] * 8) * (overTimer > 0 ? 1.25 : 1) * sh.constructMult;
             if (hasSyn('deadeyeMatrix')) {
-              tr.cd = .52 / (1 + mods[5] * .10);
+              tr.cd = .52 / ((1 + mods[5] * .10) * nullSpd);
               const x2 = tr.x + cos(tr.a) * 920, y2 = tr.y + sin(tr.a) * 920;
               beams.push({ x1: tr.x, y1: tr.y, x2, y2, w: 6, col: emerald, l: .16, maxL: .16 });
               sound(680, .08, 'sawtooth', .028, 360);
@@ -3325,7 +3362,7 @@
                 }
               }
             } else {
-              tr.cd = .42 / (1 + mods[5] * .10);
+              tr.cd = .42 / ((1 + mods[5] * .10) * nullSpd);
               fireShot(tr.a, false, 1, { x: tr.x + cos(tr.a) * 12, y: tr.y + sin(tr.a) * 12, bounces: 0, splitGen: 1, col: emerald, flatDmg: podDmg });
               sound(560, .05, 'triangle', .022, 240);
             }
@@ -4917,7 +4954,7 @@
       bar(362, 39, 128, 8, overTimer > 0 ? overTimer / overMax : p.over / 100, accent);
 
       txt('BREACH   ' + String(wave).padStart(2, '0'), 640, 24, 19, white, 'center', 800);
-      tag(curWeapon().name.toUpperCase() + '  ·  ' + curShip().name.toUpperCase(), 640, 48, '#9eb8dd', 'center', 11);
+      tag((mods[24] > 0 ? 'NULL CORE (GUN OFF)' : curWeapon().name.toUpperCase()) + '  ·  ' + curShip().name.toUpperCase(), 640, 48, mods[24] > 0 ? '#e879f9' : '#9eb8dd', 'center', 11);
 
       if (coop.active) {
         const trTag = coop.transport || (isLocalCoopHost() ? 'HOST' : 'WS');
@@ -5142,6 +5179,14 @@
     function drawModEmblem(k, x, y, sc = 1) {
       const col = cards[k][3];
       glow(x, y, 42 * sc, col + '33');
+      if (k === 24) {
+        // Null Core Keystone: rotating magenta octagon + hollow singularity core + disable slash
+        ringPoly(x, y, 30 * sc, 8, t * .38, '#170824', col, max(1.4, 2.2 * sc));
+        dot(x, y, 13.5 * sc, '#050814', white, max(1.1, 1.6 * sc));
+        line(x - 19 * sc, y + 19 * sc, x + 19 * sc, y - 19 * sc, col, max(1.4, 2.4 * sc));
+        dot(x, y, 4.2 * sc, col);
+        return;
+      }
       ringPoly(x, y, 30 * sc, 6, t * .38 + k * .2, null, col, max(1.2, 2 * sc));
       ringPoly(x, y, 16.5 * sc, 3 + (k % 5), -t * .72 + k * .3, col);
     }
@@ -5965,6 +6010,7 @@
 
             line(tx + 14, ty + 84, tx + 187, ty + 84, '#ffffff12', 1);
             if (isPartner) tag('★ PARTNER', tx + 14, ty + 102, accent, 'left', 10);
+            else if (k === 24) tag('◆ KEYSTONE', tx + 14, ty + 102, col, 'left', 10);
             else if (hasSynLink && hasCapLink) tag('★ SYN · ◆ CAP', tx + 14, ty + 102, accent, 'left', 9.5);
             else if (hasSynLink) tag('★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
             else if (hasCapLink) tag('◆ LV.4 CAPSTONE', tx + 14, ty + 102, cyan, 'left', 9.5);
@@ -6749,20 +6795,23 @@
           const col = a[3];
           const synMatch = SYNERGIES.find(s => !unlockedSyn.has(s.id) && ((s.a === k && mods[s.b] > 0) || (s.b === k && mods[s.a] > 0)));
           const capMatch = CAPSTONES.find(cp => cp.mod === k && mods[k] === cp.lvl - 1 && !unlockedCaps.has(cp.id));
-          drawCardFrame(col, Boolean(synMatch || capMatch));
-          tag('0' + (i + 1) + '   /   LVL ' + (mods[k] + 1), x + 24, cardY + 28, col);
-          if (capMatch) tag('★ CAPSTONE LV.4', x + 312, cardY + 28, accent, 'right', 12);
+          const isKeystone = k === 24;
+          drawCardFrame(col, Boolean(synMatch || capMatch || isKeystone));
+          tag('0' + (i + 1) + '   /   ' + (isKeystone ? 'KEYSTONE' : 'LVL ' + (mods[k] + 1)), x + 24, cardY + 28, col);
+          if (isKeystone) tag('◆ UNIQUE', x + 312, cardY + 28, col, 'right', 12);
+          else if (capMatch) tag('★ CAPSTONE LV.4', x + 312, cardY + 28, accent, 'right', 12);
           else if (synMatch) tag('★ SYNERGY', x + 312, cardY + 28, accent, 'right', 13);
 
-          glow(x + 168, cardY + 94, 52, col + '3a');
-          ringPoly(x + 168, cardY + 94, 33, 6, t * .38, null, col, 2);
-          ringPoly(x + 168, cardY + 94, 18, 3 + (k % 5), -t * .72, col);
+          drawModEmblem(k, x + 168, cardY + 94, 1.08);
 
           txt(a[0], x + 168, cardY + 162, 24, white, 'center', 800);
           txt(a[1], x + 168, cardY + 198, 15.5, white, 'center', 600);
           txt(a[2], x + 168, cardY + 224, 13.5, mut, 'center', 500);
           const badgeY = banishes > 0 ? cardY + 244 : cardY + 266;
-          if (capMatch) {
+          if (isKeystone) {
+            box(x + 22, badgeY, 292, 25, '#e879f926', 7, '#e879f999', 1.2);
+            tag('DISABLES PRIMARY WEAPON', x + 168, badgeY + 12.5, col, 'center', 11);
+          } else if (capMatch) {
             box(x + 22, badgeY, 292, 25, '#ffb84d26', 7, '#ffb84d99', 1.2);
             tag('MASTERY: ' + capMatch.name, x + 168, badgeY + 12.5, accent, 'center', 11);
           } else if (synMatch) {
@@ -6783,7 +6832,12 @@
       const rerollLbl = rerolls > 0 ? 'Reroll Choices  (' + rerolls + ' left)  [R]' : 'No Rerolls Left';
       if (!draftLocked) {
         if (draftKind === 'mod') {
-          btn(112, 558, 344, 46, 'Swap Weapon  ·  ' + curWeapon().name, () => setDraftKind('weapon'), false, cyan);
+          if (mods[24] > 0) {
+            box(112, 558, 344, 46, '#130b20aa', 8, '#e879f944', 1);
+            txt('Weapon Disabled  ·  Null Core', 284, 581, 13.5, '#c698d4', 'center', 700);
+          } else {
+            btn(112, 558, 344, 46, 'Swap Weapon  ·  ' + curWeapon().name, () => setDraftKind('weapon'), false, cyan);
+          }
           btn(472, 558, 344, 46, 'Swap Ship  ·  ' + curShip().name, () => setDraftKind('ship'), false, violet);
         } else if (draftKind === 'weapon') {
           btn(112, 558, 344, 46, '←  Back to Mods  [B]', () => setDraftKind('mod'), true, accent);

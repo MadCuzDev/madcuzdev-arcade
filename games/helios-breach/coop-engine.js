@@ -25,9 +25,10 @@ const EMERALD = '#4df5a8';
 
 const CAPS = [
   4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
-  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4
+  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1
 ];
 const ENDLESS_MODS = [1, 4, 5, 14];
+const NULL_DEAD_MODS = [0, 12, 14, 23];
 
 const SYNERGIES = [
   { id: 'stormSwarm', a: 2, b: 3, name: 'STORM SWARM', desc: 'Slammer drones discharge Chain Arcs on impact', col: CYAN },
@@ -166,6 +167,7 @@ function createPilot(slot) {
     trailCd: 0,
     pdCd: 0.8,
     frostCd: 0.9,
+    nullCd: 0.15,
     volleyNum: 0,
     beamHeat: 0,
     fury: 0,
@@ -179,7 +181,7 @@ function createPilot(slot) {
     dmgDealt: 0,
     weaponId: 0,
     shipId: 0,
-    mods: new Array(24).fill(0),
+    mods: new Array(CAPS.length).fill(0),
     unlockedSyn: new Set(),
     unlockedCaps: new Set(),
     banished: new Set(),
@@ -310,13 +312,13 @@ class CoopRoom {
     p.h = sh.hull; p.max = sh.hull;
     p.sh = sh.shield; p.maxSh = sh.shield; p.shDelay = 0;
     p.cd = 0; p.inv = 1.4; p.dash = 0; p.fire = 0; p.seek = 1;
-    p.wellCd = 1.2; p.mineCd = 1.4; p.trailCd = 0; p.pdCd = 0.8; p.frostCd = 0.9;
+    p.wellCd = 1.2; p.mineCd = 1.4; p.trailCd = 0; p.pdCd = 0.8; p.frostCd = 0.9; p.nullCd = 0.15;
     p.volleyNum = 0; p.beamHeat = 0; p.fury = 0; p.overPulse = 0;
     p.over = 0; p.overTimer = 0; p.bladeFlare = 0;
     p.downed = false; p.reviveProg = 0;
     p.kills = 0; p.dmgDealt = 0;
     p.weaponId = 0; p.shipId = 0;
-    p.mods = new Array(24).fill(0);
+    p.mods = new Array(CAPS.length).fill(0);
     p.unlockedSyn = new Set();
     p.unlockedCaps = new Set();
     p.banished = new Set();
@@ -488,7 +490,7 @@ class CoopRoom {
     p.weaponChoices = rollGearPool(WEAPONS.length, p.weaponId);
     p.shipChoices = rollGearPool(SHIPS.length, p.shipId);
 
-    let pool = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+    let pool = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
     if (pool.length < 3) pool = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
     p.modChoices = [];
     const synPartners = [];
@@ -589,7 +591,7 @@ class CoopRoom {
       p.choices = p.shipChoices;
     } else {
       const prev = p.modChoices || [];
-      let eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+      let eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
       if (eligible.length < 3) eligible = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
       const fresh = eligible.filter(i => !prev.includes(i));
       const fallback = eligible.filter(i => prev.includes(i));
@@ -614,7 +616,7 @@ class CoopRoom {
     const removedMod = p.modChoices[idx];
     p.banished.add(removedMod);
     p.banishes--;
-    const eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !p.modChoices.includes(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+    const eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && !p.modChoices.includes(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
     if (eligible.length > 0) {
       p.modChoices[idx] = pick(eligible);
     } else {
@@ -641,6 +643,10 @@ class CoopRoom {
       p.mods[k]++;
       if (k === 7) p.max += 25;
       if (k === 15) { p.maxSh += 35; p.sh = min(p.maxSh, p.sh + 35); }
+      if (k === 24) {
+        p.nullCd = 0.12;
+        this.announceSynergy(`${p.name} KEYSTONE  //  NULL CORE  —  GUN DISABLED · +85% ALL OTHER DMG`);
+      }
       this.checkSynergies(p);
       this.sound(520, 0.18, 'triangle', 0.06, 860);
     }
@@ -689,7 +695,7 @@ class CoopRoom {
     p.vy = sin(a) * 980;
     p.dash = 0.17;
     p.inv = 0.36 + sh.invAdd;
-    p.cd = (1.65 / (1 + p.mods[6] * 0.28)) * sh.dashCdMult * (sh.id === 'firefly' && p.overTimer > 0 ? 0.60 : 1);
+    p.cd = ((1.65 / (1 + p.mods[6] * 0.28)) * sh.dashCdMult * (sh.id === 'firefly' && p.overTimer > 0 ? 0.60 : 1)) / (p.mods[24] > 0 ? 1.35 : 1);
     this.sound(185, 0.22, 'sawtooth', 0.045, 920);
     this.shockwave(p.x, p.y, p.mods[6] ? 215 : (sh.dashBlast > 0 ? 160 : 80), p.mods[6] ? VIOLET : (sh.dashBlast > 0 ? RED : ACCENT), 2.5);
     if (p.mods[6]) {
@@ -799,6 +805,8 @@ class CoopRoom {
     // Capstones: Orbital Penetrator (+45% vs shields & bosses) & Solar Bastion (+18% while shielded)
     if (p.mods[1] >= 4 && (e.sh > 0 || e.boss)) rawDmg *= 1.45;
     if (p.mods[15] >= 4 && p.sh > 0) rawDmg *= 1.18;
+    // Keystone: Null Core (primary weapon disabled -> +85% damage to all non-weapon sources!)
+    if (p.mods[24] > 0) rawDmg *= 1.85;
 
     const critChance = min(0.95, p.mods[10] * 0.20 + sh.critBonus + critBonus);
     const isCrit = forceCrit || (critChance > 0 && random() < critChance);
@@ -1127,10 +1135,11 @@ class CoopRoom {
       const sh = this.curShip(p);
       const wp = this.curWeapon(p);
 
+      const nullSpd = p.mods[24] > 0 ? 1.35 : 1;
       if (p.overTimer > 0) {
         p.overTimer -= dt;
         if (p.mods[21] > 0 && (p.overPulse -= dt) <= 0) {
-          p.overPulse = p.mods[21] >= 4 ? 0.6 : 1.2;
+          p.overPulse = (p.mods[21] >= 4 ? 0.6 : 1.2) / nullSpd;
           this.shockwave(p.x, p.y, 250, ACCENT, 3, 0.36);
           for (const e of this.foes) {
             if (e.h > 0 && dist(p, e) < 250) this.damage(e, 55 + p.mods[21] * 22, p, false, ACCENT, true);
@@ -1140,7 +1149,7 @@ class CoopRoom {
       }
       if (p.bladeFlare > 0) p.bladeFlare = max(0, p.bladeFlare - dt * 1.4);
 
-      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay', 'pdCd', 'frostCd']) p[k] -= dt;
+      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay', 'pdCd', 'frostCd', 'nullCd']) p[k] -= dt;
       if (p.mods[5] >= 4) {
         if (p.cd > 0) p.cd -= dt * 0.22;
         if (p.overTimer <= 0 && p.over < 100) p.over = min(100, p.over + dt * 1.4);
@@ -1192,9 +1201,10 @@ class CoopRoom {
       // Primary weapons (+ Thermal Beam heat-ramp & refraction, Arc Whip overcharge & Ricochet chain, Capstones)
       const overMult = p.overTimer > 0 ? (1.55 + p.mods[21] * 0.15) : 1;
       const furyMult = p.fury > 0 ? 1.20 : 1;
-      if (wp.id === 'beam' && p.input.held) p.beamHeat = min(1, (p.beamHeat || 0) + dt * 0.55);
+      const weaponDisabled = p.mods[24] > 0;
+      if (wp.id === 'beam' && !weaponDisabled && p.input.held) p.beamHeat = min(1, (p.beamHeat || 0) + dt * 0.55);
       else p.beamHeat = max(0, (p.beamHeat || 0) - dt * 0.9);
-      if (p.input.held && p.fire <= 0) {
+      if (!weaponDisabled && p.input.held && p.fire <= 0) {
         const rawFire = (0.145 / wp.rateMult) / (1.30 ** p.mods[5] * overMult * furyMult);
         p.fire = max(0.045, rawFire);
         const rateOverflow = rawFire < 0.045 ? Math.pow(0.045 / rawFire, 0.72) : 1;
@@ -1370,9 +1380,27 @@ class CoopRoom {
         }
       }
 
+      // Null Core passive 620px auto Null Ray emitter
+      if (p.mods[24] > 0 && p.nullCd <= 0 && this.foes.length) {
+        let best = null, bestD = 620;
+        for (const e of this.foes) {
+          if (e.h <= 0 || e.age < 0.25) continue;
+          const d = dist(p, e);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        if (best) {
+          p.nullCd = 0.48 / ((1 + p.mods[5] * 0.14) * (p.overTimer > 0 ? 1.35 : 1) * furyMult);
+          const nullDmg = (22 + this.wave * 1.8) * (1 + 0.22 * p.mods[1]);
+          this.beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: 4.6, col: '#e879f9', l: 0.12, maxL: 0.12 });
+          this.damage(best, nullDmg, p, false, '#e879f9');
+          this.burst(best.x, best.y, '#e879f9', 4, 105);
+          this.sound(690, 0.06, 'sine', 0.022, 420);
+        }
+      }
+
       // Seeker Swarm
       if (p.mods[8] > 0 && p.seek <= 0 && this.foes.length) {
-        p.seek = max(0.35, 1.55 - p.mods[8] * 0.16) / (p.overTimer > 0 ? 1.5 : 1);
+        p.seek = max(0.35, 1.55 - p.mods[8] * 0.16) / ((p.overTimer > 0 ? 1.5 : 1) * nullSpd);
         const n = p.mods[8] * 2;
         for (let i = 0; i < n; i++) {
           this.fireShot(p, p.aim + (i - (n - 1) / 2) * 0.45, true, 1.15);
@@ -1382,7 +1410,7 @@ class CoopRoom {
 
       // Gravity Well
       if (p.mods[13] > 0 && p.wellCd <= 0 && this.foes.length) {
-        p.wellCd = max(2.2, 5.2 - p.mods[13] * 0.65);
+        p.wellCd = max(2.2, 5.2 - p.mods[13] * 0.65) / nullSpd;
         let best = null, bestScore = -1;
         for (const e of this.foes) {
           if (e.h <= 0 || e.age < 0.4) continue;
@@ -1403,7 +1431,7 @@ class CoopRoom {
 
       // Volatile Mines
       if (p.mods[20] > 0 && p.mineCd <= 0) {
-        p.mineCd = max(0.95, 3.0 - p.mods[20] * 0.35);
+        p.mineCd = max(0.95, 3.0 - p.mods[20] * 0.35) / nullSpd;
         const ownMines = this.mines.filter(m => m.owner === p.slot);
         if (ownMines.length < 3 + p.mods[20] * 2) {
           const ma = rnd(0, tau);
@@ -1431,7 +1459,7 @@ class CoopRoom {
           if (dist(p, b) < haloR) b.chilled = 0.2;
         }
         if (sfActive && p.frostCd <= 0) {
-          p.frostCd = 1.1;
+          p.frostCd = 1.1 / nullSpd;
           this.shockwave(p.x, p.y, haloR, CYAN, 2.4, 0.32);
           for (const e of this.foes) {
             if (e.h > 0 && dist(p, e) < haloR + e.r) {
@@ -1487,7 +1515,7 @@ class CoopRoom {
               this.chainLightning(target, dDmg * 0.72, 2 + p.mods[2], new Set([target]), p);
             }
             dr.vx = -cos(a) * 260; dr.vy = -sin(a) * 260;
-            dr.cd = 0.55;
+            dr.cd = 0.55 / nullSpd;
           }
         } else {
           const oa = this.clock * 2.4 + dr.phase;
@@ -1518,7 +1546,7 @@ class CoopRoom {
           tr.a = atan2(target.y - tr.y, target.x - tr.x);
           if (tr.cd <= 0) {
             if (this.hasSyn(p, 'deadeyeMatrix')) {
-              tr.cd = max(0.55, 1.05 - p.mods[19] * 0.12);
+              tr.cd = max(0.55, 1.05 - p.mods[19] * 0.12) / nullSpd;
               const bx2 = tr.x + cos(tr.a) * 900, by2 = tr.y + sin(tr.a) * 900;
               this.beams.push({ x1: tr.x, y1: tr.y, x2: bx2, y2: by2, w: 6, col: EMERALD, l: 0.22, maxL: 0.22 });
               for (const e of this.foes) {
@@ -1528,7 +1556,7 @@ class CoopRoom {
               }
               this.sound(740, 0.11, 'sawtooth', 0.032, 340);
             } else {
-              tr.cd = max(0.24, 0.56 - p.mods[19] * 0.07);
+              tr.cd = max(0.24, 0.56 - p.mods[19] * 0.07) / nullSpd;
               this.fireShot(p, tr.a, false, 0.85, {
                 x: tr.x + cos(tr.a) * 12, y: tr.y + sin(tr.a) * 12,
                 speed: 920, col: EMERALD, flatDmg: (22 + p.mods[19] * 8) * sh.constructMult
