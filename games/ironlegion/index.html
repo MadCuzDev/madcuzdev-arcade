@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRONLEGION: COUNTER-FORGE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="battleCanvas"></canvas>
+
+    <!-- LIVE BATTLE TOP HUD -->
+    <header id="battleHudTop" class="hud-top hidden">
+      <div class="hud-left-cluster">
+        <a class="hub-link compact" href="../../index.html" title="Return to Arcade Hub">← Hub</a>
+        <div class="citadel-box player">
+          <div class="citadel-head">
+            <span class="citadel-label">PLAYER CITADEL</span>
+            <span id="playerLevelBadge" class="lvl-badge">LVL 1</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="playerHpFill" class="bar-fill player-hp"></div>
+            <span id="playerHpText" class="bar-text">2500 / 2500</span>
+          </div>
+          <div class="xp-row">
+            <div class="bar-track xp-track" title="Bridge Control XP">
+              <div id="playerXpFill" class="bar-fill xp-fill"></div>
+            </div>
+            <div id="perkSlots" class="perk-slots"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center-cluster">
+        <div id="stageBanner" class="stage-banner">STAGE 1/5 — SWARM MATRIARCH</div>
+        <div class="clock-row">
+          <span id="matchTimer" class="match-timer">0:00</span>
+          <span id="frenzyBadge" class="frenzy-badge">FRENZY @ 2:00</span>
+        </div>
+        <div id="bridgeStatus" class="bridge-status">NORTH: NEUTRAL · SOUTH: NEUTRAL</div>
+      </div>
+
+      <div class="hud-right-cluster">
+        <div class="citadel-box rival">
+          <div class="citadel-head">
+            <span id="rivalLevelBadge" class="lvl-badge rival">LVL 1</span>
+            <span id="rivalNameHud" class="citadel-label rival">RIVAL CITADEL</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="rivalHpFill" class="bar-fill rival-hp"></div>
+            <span id="rivalHpText" class="bar-text">2200 / 2200</span>
+          </div>
+          <div class="hud-controls">
+            <button id="btnSpeed" class="ctrl-btn" title="Toggle Game Speed">1.0x</button>
+            <button id="btnPause" class="ctrl-btn" title="Pause Battle (Space)">Pause</button>
+            <button id="btnMute" class="ctrl-btn" title="Toggle Audio">SFX ON</button>
+            <button id="btnRetreat" class="ctrl-btn danger" title="Return to Counter-Forge">Refit</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- LIVE BATTLE BOTTOM COMMAND DECK -->
+    <footer id="battleHudBottom" class="hud-bottom hidden">
+      <div class="powers-panel">
+        <button id="powerVortex" class="power-btn" data-power="vortex" title="[Q] Gravity Vortex — Pulls & slows enemy units inside target zone">
+          <div class="power-fill" id="vortexFill"></div>
+          <span class="power-key">Q</span>
+          <span class="power-icon">◎</span>
+          <div class="power-meta">
+            <span class="power-name">Gravity Vortex</span>
+            <span id="vortexPct" class="power-pct">0%</span>
+          </div>
+        </button>
+        <button id="powerOverclock" class="power-btn" data-power="overclock" title="[E] Overclock Dome — +55% Attack Speed & Energy Shield to allies inside">
+          <div class="power-fill overclock" id="overclockFill"></div>
+          <span class="power-key">E</span>
+          <span class="power-icon">⚡</span>
+          <div class="power-meta">
+            <span class="power-name">Overclock Dome</span>
+            <span id="overclockPct" class="power-pct">0%</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="deck-center">
+        <div class="mana-bar-wrap">
+          <div class="mana-header">
+            <span class="mana-title">ARCANE MANA</span>
+            <span id="manaValue" class="mana-val">4.0 / 10</span>
+            <span id="manaRegenRate" class="mana-rate">+0.78/s</span>
+          </div>
+          <div class="mana-track">
+            <div id="manaFill" class="mana-fill"></div>
+            <div id="manaSegments" class="mana-segments"></div>
+          </div>
+        </div>
+        <div id="handContainer" class="hand-container"></div>
+      </div>
+
+      <div class="next-panel">
+        <div class="next-label">NEXT CARD</div>
+        <div id="nextCardSlot" class="next-card-slot"></div>
+        <div id="deployHint" class="deploy-hint">Keys 1–4 · Q/E Powers · RMB Cancel</div>
+      </div>
+    </footer>
+
+    <!-- TITLE SCREEN OVERLAY -->
+    <section id="titleOverlay" class="overlay title-overlay">
+      <div class="title-card">
+        <div class="title-top-row">
+          <a class="hub-link" href="../../index.html">← Arcade Hub</a>
+          <span class="build-tag">DUAL-LANE TACTICAL ARENA · GEM FORGE</span>
+        </div>
+        <div class="title-emblem">
+          <div class="emblem-ring"></div>
+          <h1 class="game-title">IRONLEGION</h1>
+          <div class="game-subtitle">COUNTER-FORGE</div>
+        </div>
+        <p class="title-blurb">
+          Command real-time dual-lane bridge warfare, read Rival Telemetry to counter enemy doctrines,
+          and socket Path-of-Exile-style Support Gems directly onto your unit cards.
+        </p>
+        <div class="feature-pills">
+          <span>⚔ 10 Custom Units</span>
+          <span>◈ 8 Support Gems</span>
+          <span>⬡ Dual Capturable Bridges</span>
+          <span>⚡ 5 Crucible Bosses + Endless</span>
+        </div>
+        <div id="titleProgressInfo" class="progress-info"></div>
+        <div class="title-actions">
+          <button id="btnPlayCampaign" class="btn-primary">ENTER CRUCIBLE CAMPAIGN</button>
+          <button id="btnPlayEndless" class="btn-secondary">ENDLESS ESCALATION</button>
+          <button id="btnNewCampaign" class="btn-ghost">Reset Campaign</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- COUNTER-FORGE INTERMISSION OVERLAY -->
+    <section id="forgeOverlay" class="overlay forge-overlay hidden">
+      <div class="forge-shell">
+        <div class="forge-header">
+          <div class="forge-title-group">
+            <a class="hub-link compact" href="../../index.html">← Hub</a>
+            <div>
+              <div id="forgeStageTag" class="forge-stage-tag">COUNTER-FORGE · STAGE 1 / 5</div>
+              <h2 class="forge-heading">TACTICAL BRIEFING &amp; SUPPORT GEM FORGE</h2>
+            </div>
+          </div>
+          <div id="forgeSubtitle" class="forge-sub">Analyze rival telemetry, tune your 8-card deck, and link Support Gems onto unit sockets.</div>
+          <div class="forge-header-actions">
+            <button id="btnForgeBack" class="btn-ghost">Title</button>
+            <button id="btnAutoCounter" class="btn-secondary" title="Load a recommended counter-deck for this rival">Auto-Counter Deck</button>
+            <button id="btnLaunchBattle" class="btn-primary">LAUNCH BATTLE ▸</button>
+          </div>
+        </div>
+
+        <div class="forge-grid">
+          <!-- LEFT: RIVAL TELEMETRY -->
+          <aside class="forge-col telemetry-col">
+            <div class="panel-title">RIVAL TELEMETRY REPORT</div>
+            <div id="rivalTelemetryCard" class="rival-card"></div>
+            <div class="sub-heading">FAVORED ENEMY UNITS</div>
+            <div id="rivalRosterList" class="rival-roster-list"></div>
+            <div id="rivalWarningBox" class="warning-box"></div>
+          </aside>
+
+          <!-- CENTER: ACTIVE 8-CARD DECK + GEM SOCKETING -->
+          <main class="forge-col deck-col">
+            <div class="panel-title-row">
+              <span class="panel-title">ACTIVE 8-CARD DECK</span>
+              <span id="deckCountLabel" class="deck-count">8 / 8 READY · AVG MANA 4.0</span>
+            </div>
+            <div id="activeDeckGrid" class="active-deck-grid"></div>
+
+            <div class="gem-forge-lower">
+              <div class="inspector-box">
+                <div class="sub-heading">SELECTED CARD &amp; LIVE SOCKETED STATS</div>
+                <div id="selectedUnitInspector" class="selected-inspector"></div>
+              </div>
+              <div class="vault-box">
+                <div class="sub-heading">SUPPORT GEM VAULT <span class="hint-inline">(Click gem to socket into selected card)</span></div>
+                <div id="gemVaultList" class="gem-vault-list"></div>
+              </div>
+            </div>
+          </main>
+
+          <!-- RIGHT: FULL 10-UNIT ROSTER -->
+          <aside class="forge-col roster-col">
+            <div class="panel-title">UNIT ROSTER (10) <span class="hint-inline">Click to swap in/out</span></div>
+            <div id="unitRosterGrid" class="unit-roster-grid"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- POST-MATCH RESULT OVERLAY -->
+    <section id="resultOverlay" class="overlay result-overlay hidden">
+      <div class="result-card">
+        <div id="resultBanner" class="result-banner victory">VICTORY — CITADEL SHATTERED</div>
+        <div id="resultSub" class="result-sub">Stage Cleared</div>
+        <div id="resultStatsGrid" class="result-stats-grid"></div>
+        <div id="resultMvpCard" class="result-mvp"></div>
+        <div id="resultRewardsBox" class="result-rewards"></div>
+        <div class="result-actions">
+          <button id="btnResultNext" class="btn-primary">PROCEED TO COUNTER-FORGE ▸</button>
+          <button id="btnResultRetry" class="btn-secondary">RETRY &amp; REFIT</button>
+          <button id="btnResultTitle" class="btn-ghost">Title Screen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE OVERLAY -->
+    <section id="pauseOverlay" class="overlay pause-overlay hidden">
+      <div class="pause-card">
+        <h2>BATTLE PAUSED</h2>
+        <p>Plan your next bridge push or refit your deck in the Counter-Forge.</p>
+        <div class="pause-actions">
+          <button id="btnResume" class="btn-primary">RESUME BATTLE</button>
+          <button id="btnPauseForge" class="btn-secondary">RETURN TO COUNTER-FORGE</button>
+          <button id="btnPauseTitle" class="btn-ghost">Title Screen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FLOATING TACTICAL CARD TOOLTIP -->
+    <div id="cardTooltip" class="card-tooltip hidden"></div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

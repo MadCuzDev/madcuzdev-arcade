@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RIFTFOUNDRY // Kinetic Swarm-Factory Roguelite</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TOP HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <!-- LEFT: Back link + Rig Vitals + Live Circuits -->
+      <div class="hud-left">
+        <div class="hud-row">
+          <a href="../../index.html" class="hub-btn" title="Return to Arcade Hub">← Arcade Hub</a>
+          <div class="vitals-card glass">
+            <div class="bar-group">
+              <div class="bar-label">
+                <span>SHIELD</span>
+                <span id="shieldText">60 / 60</span>
+              </div>
+              <div class="bar-track"><div id="shieldBar" class="bar-fill shield-fill"></div></div>
+            </div>
+            <div class="bar-group">
+              <div class="bar-label">
+                <span>HULL</span>
+                <span id="hullText">120 / 120</span>
+              </div>
+              <div class="bar-track"><div id="hullBar" class="bar-fill hull-fill"></div></div>
+            </div>
+            <div class="bar-group xp-group">
+              <div class="bar-label">
+                <span id="levelLabel">LVL 1 CIRCUIT</span>
+                <span id="xpText">0 / 60 XP</span>
+              </div>
+              <div class="bar-track thin"><div id="xpBar" class="bar-fill xp-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE SOCKETED CHIPS -->
+        <div id="circuitHud" class="circuit-hud glass">
+          <div class="circuit-channel" data-channel="rig">
+            <span class="ch-tag ch-rig">RIG</span>
+            <div id="socketsRig" class="socket-pills"></div>
+          </div>
+          <div class="circuit-channel" data-channel="hive">
+            <span class="ch-tag ch-hive">HIVE</span>
+            <div id="socketsHive" class="socket-pills"></div>
+          </div>
+          <div class="circuit-channel" data-channel="grid">
+            <span class="ch-tag ch-grid">GRID</span>
+            <div id="socketsGrid" class="socket-pills"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER: Wave, Depth Multiplier, Boss Bar, Extraction Banner -->
+      <div class="hud-center">
+        <div class="wave-card glass">
+          <div class="wave-main">
+            <span id="waveBadge" class="wave-badge">WAVE 1</span>
+            <span class="wave-sep">•</span>
+            <span id="depthBadge" class="depth-badge">DEPTH 1</span>
+            <span id="multBadge" class="mult-badge">×1.00 SHARDS</span>
+          </div>
+          <div class="wave-sub">
+            <span id="waveStatus">CLEARING SECTOR</span>
+            <span id="enemyCount">0 HOSTILES</span>
+          </div>
+          <div class="bar-track thin"><div id="waveBar" class="bar-fill wave-fill"></div></div>
+        </div>
+
+        <!-- BOSS BAR -->
+        <div id="bossHud" class="boss-hud glass hidden">
+          <div class="boss-header">
+            <span id="bossName" class="boss-name">RIFT LEVIATHAN</span>
+            <span id="bossPhase" class="boss-phase">PHASE I</span>
+          </div>
+          <div class="bar-track boss-track"><div id="bossBar" class="bar-fill boss-fill"></div></div>
+        </div>
+
+        <!-- EXTRACTION BANNER -->
+        <div id="extractBanner" class="extract-banner glass hidden">
+          <div class="extract-info">
+            <span class="extract-pulse"></span>
+            <div>
+              <div class="extract-title">RIFT EXTRACTION BEACON ACTIVE</div>
+              <div id="extractSub" class="extract-sub">Fly to beacon or decide before window closes: <strong id="extractTimer">18.0s</strong></div>
+            </div>
+          </div>
+          <div class="extract-actions">
+            <button id="btnExtractNow" class="btn-extract">EXTRACT (100% SHARDS)</button>
+            <button id="btnOverclockNow" class="btn-overclock">OVERCLOCK DEEPER (+65%)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Resources & Controls -->
+      <div class="hud-right">
+        <div class="resource-card glass">
+          <div class="res-item flux-res" title="Flux: Used to construct Foundries & reroll Circuit Chips">
+            <span class="res-icon">◆</span>
+            <div>
+              <div class="res-label">FLUX</div>
+              <div id="fluxText" class="res-val">85</div>
+            </div>
+          </div>
+          <div class="res-divider"></div>
+          <div class="res-item shard-res" title="Unbanked Rift Shards: Extract to bank 100%, or salvage 40% on defeat">
+            <span class="res-icon">✦</span>
+            <div>
+              <div class="res-label">RIFT SHARDS</div>
+              <div id="shardText" class="res-val">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="util-row">
+          <button id="btnDraftQueue" class="draft-alert hidden" title="Open Circuit Draft [Tab]">
+            ⚡ CIRCUIT DRAFT READY <span id="draftCountBadge">1</span> [TAB]
+          </button>
+          <button id="btnAutofire" class="icon-btn" title="Toggle Auto-Fire [R]">AUTO: OFF</button>
+          <button id="btnMute" class="icon-btn" title="Toggle Sound [M]">SFX: ON</button>
+          <button id="btnPause" class="icon-btn" title="Pause [P]">II</button>
+        </div>
+
+        <div id="networkStats" class="network-stats glass">
+          <span>FOUNDRIES: <strong id="statFoundries">0</strong></span>
+          <span>LINKS: <strong id="statLinks">0</strong></span>
+          <span>DRONES: <strong id="statDrones">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM DOCK: Abilities + Micro-Foundry Build Bar -->
+    <div class="hud-bottom">
+      <div class="ability-bar glass">
+        <button class="ability-slot" id="abDash" title="Phase Dash [SPACE]: Burst speed + brief invulnerability + afterimages">
+          <span class="ab-key">SPC</span>
+          <span class="ab-name">DASH</span>
+          <div class="ab-cd" id="cdDash"></div>
+        </button>
+        <button class="ability-slot" id="abNova" title="Pulse Nova [Q]: Shockwave cracks nearby asteroids & stuns enemies">
+          <span class="ab-key">Q</span>
+          <span class="ab-name">NOVA</span>
+          <div class="ab-cd" id="cdNova"></div>
+        </button>
+        <button class="ability-slot" id="abOvercharge" title="Overcharge Surge [E]: +100% fire/spawn/mining speed for nearby Foundries (5s)">
+          <span class="ab-key">E</span>
+          <span class="ab-name">SURGE</span>
+          <div class="ab-cd" id="cdOvercharge"></div>
+        </button>
+        <div class="ability-slot slowmo-indicator" id="abSlowmo" title="Hold SHIFT or F for 25% Tactical Slow-Mo while placing Foundries">
+          <span class="ab-key">SHF</span>
+          <span class="ab-name">TACT</span>
+        </div>
+      </div>
+
+      <div class="build-bar glass">
+        <button class="build-slot" data-build="extractor" id="build-extractor">
+          <span class="b-key">1</span>
+          <div class="b-icon b-extractor"></div>
+          <div class="b-meta">
+            <span class="b-name">Extractor</span>
+            <span class="b-cost" id="cost-extractor">35 ◆</span>
+          </div>
+          <div class="b-tooltip">
+            <strong>Flux Extractor</strong>
+            <p>Auto-mines nearby Flux Asteroids and pulses wireless power packets to linked Hives &amp; Turrets.</p>
+          </div>
+        </button>
+        <button class="build-slot" data-build="hive" id="build-hive">
+          <span class="b-key">2</span>
+          <div class="b-icon b-hive"></div>
+          <div class="b-meta">
+            <span class="b-name">Slammer Hive</span>
+            <span class="b-cost" id="cost-hive">55 ◆</span>
+          </div>
+          <div class="b-tooltip">
+            <strong>Slammer Hive</strong>
+            <p>Launches autonomous physics-ramming Slammer Drones that violently shatter both asteroids and enemies. Faster when linked!</p>
+          </div>
+        </button>
+        <button class="build-slot" data-build="turret" id="build-turret">
+          <span class="b-key">3</span>
+          <div class="b-icon b-turret"></div>
+          <div class="b-meta">
+            <span class="b-name">Arc Turret</span>
+            <span class="b-cost" id="cost-turret">45 ◆</span>
+          </div>
+          <div class="b-tooltip">
+            <strong>Arc Turret</strong>
+            <p>Fires rapid high-voltage arc bolts at hostiles. Scales fire rate &amp; voltage when connected to Extractors/Conduits.</p>
+          </div>
+        </button>
+        <button class="build-slot" data-build="conduit" id="build-conduit">
+          <span class="b-key">4</span>
+          <div class="b-icon b-conduit"></div>
+          <div class="b-meta">
+            <span class="b-name">Conduit Relay</span>
+            <span class="b-cost" id="cost-conduit">25 ◆</span>
+          </div>
+          <div class="b-tooltip">
+            <strong>Conduit Relay</strong>
+            <p>Long-range wireless power bridge. Extends network reach, boosts flow speed, and ignites into lethal Laser Tripwires!</p>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- BUILD MODE HINT -->
+    <div id="buildHint" class="build-hint glass hidden">
+      <span id="buildHintText">PLACING EXTRACTOR — Left-Click to Deploy • Hold SHIFT for Slow-Mo • Right-Click / ESC to Cancel</span>
+    </div>
+
+    <!-- LIVE TOOLTIP FOR SOCKETS -->
+    <div id="socketTooltip" class="socket-tooltip glass hidden"></div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toastContainer" class="toast-container"></div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="titleOverlay" class="overlay">
+    <div class="title-card glass">
+      <div class="title-top-row">
+        <a href="../../index.html" class="hub-btn">← Arcade Hub</a>
+        <div class="banked-pill">✦ <span id="titleBankedShards">0</span> BANKED SHARDS</div>
+      </div>
+
+      <div class="eyebrow">KINETIC SWARM-FACTORY ARENA ROGUELITE</div>
+      <h1 class="game-title">RIFTFOUNDRY</h1>
+      <p class="game-tagline">
+        Pilot a weaponized Command Rig into volatile asteroid rifts. Drop wireless Micro-Foundries mid-firefight,
+        socket chain-reacting Circuit Chips, and decide when to extract—or overclock deeper against Rift Leviathans.
+      </p>
+
+      <div class="feature-pills">
+        <span><strong>WASD + Mouse</strong> Twin-Stick Combat</span>
+        <span><strong>1–4 + Shift</strong> Slow-Mo Micro-Factories</span>
+        <span><strong>Space / Q / E</strong> Dash • Nova • Surge</span>
+        <span><strong>Tab</strong> Circuit Chip Buildcraft</span>
+      </div>
+
+      <div class="title-actions">
+        <button id="btnStartRun" class="btn-primary">LAUNCH DEPLOYMENT</button>
+        <button id="btnOpenConstellation" class="btn-secondary">✦ ORBITAL CONSTELLATION</button>
+      </div>
+
+      <div id="titleStats" class="title-stats"></div>
+    </div>
+  </div>
+
+  <!-- CIRCUIT DRAFT MODAL -->
+  <div id="draftModal" class="overlay hidden">
+    <div class="modal-card draft-card glass">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">CIRCUIT MATRIX // SOCKET MODIFIER CHIP</div>
+          <h2 id="draftTitle">SELECT A CIRCUIT CHIP</h2>
+        </div>
+        <div class="draft-header-right">
+          <button id="btnRerollDraft" class="btn-secondary small">↻ REROLL (<span id="rerollCostText">20</span> ◆)</button>
+          <button id="btnCloseDraft" class="icon-btn" title="Minimize [Tab]">✕</button>
+        </div>
+      </div>
+
+      <div id="draftChoices" class="draft-grid"></div>
+
+      <div class="draft-footer">
+        <span class="draft-hint">Chips stack infinitely and chain-react across your Command Rig, Slammer Hives, and Conduit Grid.</span>
+        <span class="draft-flux">AVAILABLE FLUX: <strong id="draftFluxText">0</strong> ◆</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORBITAL CONSTELLATION MODAL -->
+  <div id="constellationModal" class="overlay hidden">
+    <div class="modal-card constellation-card glass">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">ORBITAL FOUNDRY // PERSISTENT META-PROGRESSION</div>
+          <h2>CONSTELLATION SKILL MATRIX</h2>
+        </div>
+        <div class="const-header-right">
+          <div class="banked-pill large">✦ <span id="constBankedShards">0</span> RIFT SHARDS</div>
+          <button id="btnRefundTree" class="btn-ghost small" title="Refund all unlocked nodes back into Rift Shards">REFUND NODES</button>
+          <button id="btnCloseConstellation" class="btn-primary small">DONE</button>
+        </div>
+      </div>
+
+      <div class="const-body">
+        <div class="const-canvas-wrap" id="constGraphWrap">
+          <svg id="constSvg" class="const-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="constNodesLayer" class="const-nodes-layer"></div>
+        </div>
+
+        <div class="const-inspector glass">
+          <div id="constInspectorContent">
+            <div class="inspector-eyebrow">SELECT A STAR NODE</div>
+            <h3>Orbital Constellation</h3>
+            <p>Click any connected node to inspect its permanent upgrade and unlock it with banked Rift Shards.</p>
+            <div class="branch-legend">
+              <div><span class="dot dot-pilot"></span> Pilot Systems</div>
+              <div><span class="dot dot-swarm"></span> Swarm Hives</div>
+              <div><span class="dot dot-foundry"></span> Foundry Grid</div>
+              <div><span class="dot dot-rift"></span> Rift Salvage</div>
+              <div><span class="dot dot-keystone"></span> Rule-Breaking Keystones</div>
+            </div>
+          </div>
+          <div class="const-reset-row">
+            <button id="btnWipeSave" class="btn-danger-link">Reset All Save Data</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="pauseModal" class="overlay hidden">
+    <div class="modal-card pause-card glass">
+      <div class="eyebrow">SYSTEM PAUSED</div>
+      <h2>DEPLOYMENT SUSPENDED</h2>
+      <div class="pause-controls">
+        <div><strong>WASD / Arrows</strong> — Thrusters</div>
+        <div><strong>Left Click / R</strong> — Primary Cannon / Auto-Fire</div>
+        <div><strong>Space</strong> — Phase Dash (Invulnerable)</div>
+        <div><strong>Q / E</strong> — Pulse Nova / Overcharge Surge</div>
+        <div><strong>1–4</strong> — Select Micro-Foundry</div>
+        <div><strong>Shift / F</strong> — 25% Tactical Slow-Mo</div>
+        <div><strong>Tab</strong> — Open Queued Circuit Draft</div>
+        <div><strong>M / P</strong> — Toggle Audio / Pause</div>
+      </div>
+      <div class="pause-actions">
+        <button id="btnResume" class="btn-primary">RESUME</button>
+        <button id="btnAbortRun" class="btn-secondary">ABORT TO TITLE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RUN SUMMARY MODAL -->
+  <div id="summaryModal" class="overlay hidden">
+    <div class="modal-card summary-card glass">
+      <div id="summaryEyebrow" class="eyebrow">DEPLOYMENT COMPLETE</div>
+      <h2 id="summaryTitle">EXTRACTION SUCCESSFUL</h2>
+      <p id="summarySubtitle" class="summary-sub"></p>
+
+      <div id="summaryGrid" class="summary-grid"></div>
+
+      <div class="summary-actions">
+        <button id="btnSummaryConstellation" class="btn-secondary">✦ ORBITAL CONSTELLATION</button>
+        <button id="btnSummaryRedeploy" class="btn-primary">DEPLOY AGAIN</button>
+        <button id="btnSummaryTitle" class="btn-ghost">TITLE SCREEN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

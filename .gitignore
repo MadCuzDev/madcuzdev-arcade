@@ -1,0 +1,13 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+
+# Logs & Cache
+firebase-debug.log
+firebase-debug.*.log
+.firebase/
+node_modules/
+*.log

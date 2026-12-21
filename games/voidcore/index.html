@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOIDCORE BREAKER — Destructible Planetoid &amp; Modular Dreadnought</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-Viewport Cosmic Space Arena -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Always-Accessible Top Command Bar -->
+  <header id="topBar">
+    <div class="top-left">
+      <a id="hubLink" class="hub-link" href="../../index.html" title="Return to Arcade Hub">← Arcade Hub</a>
+      <div class="brand-title">
+        <span class="brand-glyph">◈</span>
+        <span>VOIDCORE BREAKER</span>
+      </div>
+    </div>
+
+    <div class="top-resources">
+      <div class="res-pill res-ore" title="Void Ore — Harvested by feeding crystal shards into the Void Maw">
+        <span class="res-icon">◆</span>
+        <span class="res-label">ORE</span>
+        <span id="resOre" class="res-val">0</span>
+      </div>
+      <div class="res-pill res-astral" title="Astral Cores — Earned by shattering Planetoid Singularity Cores">
+        <span class="res-icon">✦</span>
+        <span class="res-label">ASTRAL</span>
+        <span id="resAstral" class="res-val">0</span>
+      </div>
+      <div class="res-pill res-relic" title="Relic Shards — Dropped by Core Sentinels, Turrets &amp; Core Shatters">
+        <span class="res-icon">❖</span>
+        <span class="res-label">RELICS</span>
+        <span id="resRelic" class="res-val">0</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnAutoFire" class="icon-btn" title="Toggle Auto-Fire [F]">AUTO-FIRE: OFF</button>
+      <button id="btnExtractEarly" class="icon-btn warn hidden" title="Return to Hangar immediately with harvested ore [Esc]">EXTRACT</button>
+      <button id="btnMute" class="icon-btn" title="Mute / Unmute Audio [M]">SFX: ON</button>
+      <button id="btnSaveModal" class="icon-btn" title="Save / Export / Reset Progress">SAVE</button>
+    </div>
+  </header>
+
+  <!-- Live Dive Combat HUD -->
+  <div id="diveHud" class="hidden">
+    <div class="hud-top-center">
+      <div class="world-banner">
+        <span id="hudWorldName">COBALT ASTEROID</span>
+        <span id="hudWorldMechanic" class="world-mech-tag">Rich Cobalt Veins</span>
+      </div>
+      <div class="hud-bars">
+        <div class="bar-group">
+          <div class="bar-meta">
+            <span>DIVE TIMER</span>
+            <span id="diveTimerText">50.0s</span>
+          </div>
+          <div class="bar-track timer-track">
+            <div id="diveTimerFill" class="bar-fill timer-fill" style="width:100%"></div>
+          </div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-meta">
+            <span>SINGULARITY CORE <em id="coreStatusBadge" class="core-badge">SHIELDED</em></span>
+            <span id="coreHpText">420 / 420</span>
+          </div>
+          <div class="bar-track core-track">
+            <div id="coreHpFill" class="bar-fill core-fill" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="maw-combo-card">
+        <div class="maw-combo-head">
+          <span class="maw-tag">VOID MAW COMBO</span>
+          <span id="mawComboVal" class="maw-val">x1.0</span>
+        </div>
+        <div class="bar-track combo-track">
+          <div id="mawComboFill" class="bar-fill combo-fill" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div class="pulse-widget">
+        <div class="pulse-meta">
+          <span>GRAVITY FRACTURE PULSE <kbd>SPACE</kbd> / <kbd>RMB</kbd></span>
+          <span id="pulseCdText">READY</span>
+        </div>
+        <div class="bar-track pulse-track">
+          <div id="pulseCdFill" class="bar-fill pulse-fill" style="width:100%"></div>
+        </div>
+      </div>
+      <div id="diveControlsHint" class="controls-strip">
+        <strong>AIM</strong> Mouse &nbsp;•&nbsp; <strong>FIRE</strong> Left-Click / Hold &nbsp;•&nbsp; <strong>THRUST</strong> WASD (or Auto-Orbit) &nbsp;•&nbsp; <strong>PULSE</strong> Space / Right-Click
+      </div>
+    </div>
+  </div>
+
+  <!-- Between-Dive Orbital Hangar Overlay -->
+  <main id="hangarOverlay">
+    <!-- Post-Dive Results Summary Banner -->
+    <section id="diveSummaryBanner" class="summary-banner hidden">
+      <div class="summary-title-col">
+        <div id="summaryTitle" class="summary-title">CORE SHATTERED!</div>
+        <div id="summarySubtitle" class="summary-sub">Supernova Implosion Harvested</div>
+      </div>
+      <div class="summary-stats">
+        <div class="sum-stat"><span class="s-lbl">ORE</span><strong id="sumOre" class="c-ore">+0</strong></div>
+        <div class="sum-stat"><span class="s-lbl">ASTRAL</span><strong id="sumAstral" class="c-astral">+0</strong></div>
+        <div class="sum-stat"><span class="s-lbl">RELICS</span><strong id="sumRelics" class="c-relic">+0</strong></div>
+        <div class="sum-stat"><span class="s-lbl">STRATA</span><strong id="sumCells">0</strong></div>
+        <div class="sum-stat"><span class="s-lbl">PEAK COMBO</span><strong id="sumCombo" class="c-violet">x1.0</strong></div>
+      </div>
+      <button id="btnDismissSummary" class="dismiss-btn" title="Dismiss">✕</button>
+    </section>
+
+    <!-- World Selector & Primary Launch CTA -->
+    <section class="hangar-header">
+      <div class="world-strip-wrap">
+        <div class="strip-label">TARGET PLANETOID TIER</div>
+        <div id="worldSelectorList" class="world-selector"></div>
+      </div>
+
+      <button id="btnLaunchDive" class="launch-cta">
+        <span class="launch-main">▶ LAUNCH DIVE</span>
+        <span id="launchWorldLabel" class="launch-sub">Cobalt Asteroid • 50s Dive</span>
+      </button>
+    </section>
+
+    <!-- Hangar Navigation Tabs -->
+    <nav class="hangar-tabs">
+      <button class="tab-btn active" data-tab="ship">
+        <span class="tab-ico">⬡</span> SHIP BAY <span class="tab-tag">Modular Grid</span>
+      </button>
+      <button class="tab-btn" data-tab="constellation">
+        <span class="tab-ico">✦</span> CONSTELLATION <span class="tab-tag">Skill Web</span>
+      </button>
+      <button class="tab-btn" data-tab="relics">
+        <span class="tab-ico">❖</span> RELIC FORGE <span class="tab-tag">Deterministic Craft</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: MODULAR SHIP BAY -->
+    <section id="tab-ship" class="tab-panel active">
+      <div class="ship-bay-layout">
+        <!-- Left: Module Shop -->
+        <aside class="panel-card shop-col">
+          <div class="panel-head">
+            <h3>MODULE FOUNDRY</h3>
+            <span class="panel-sub">Click to Buy &amp; Auto-Mount</span>
+          </div>
+          <div id="moduleShopList" class="module-shop-list"></div>
+        </aside>
+
+        <!-- Center: Interactive Modular Dreadnought Grid -->
+        <div class="panel-card grid-col">
+          <div class="panel-head">
+            <h3>DREADNOUGHT BLUEPRINT GRID</h3>
+            <span class="panel-sub">Drag to Move • Right-Click to Store • Place Boosters Adjacent!</span>
+          </div>
+          <div class="ship-grid-stage">
+            <div id="shipGridContainer" class="ship-grid-container">
+              <svg id="shipGridLines" class="ship-grid-lines" viewBox="0 0 420 420"></svg>
+              <div id="shipGridCells" class="ship-grid-cells"></div>
+            </div>
+          </div>
+          <div id="selectedModuleInspector" class="module-inspector">
+            Hover or click any module to inspect adjacency synergies. Boosters affect all 4 orthogonal neighbors!
+          </div>
+        </div>
+
+        <!-- Right: Live Ship Telemetry & Stored Modules -->
+        <aside class="panel-card stats-col">
+          <div class="panel-head">
+            <h3>LIVE TELEMETRY</h3>
+            <span class="panel-sub">Real-Time Synergy Output</span>
+          </div>
+          <div id="shipStatsGrid" class="ship-stats-grid"></div>
+
+          <div class="panel-head sub-head">
+            <h3>HANGAR STORAGE</h3>
+            <span class="panel-sub">Click or Drag onto Hull</span>
+          </div>
+          <div id="moduleInventoryList" class="module-inv-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: ZOOMABLE CONSTELLATION SKILL WEB -->
+    <section id="tab-constellation" class="tab-panel">
+      <div class="constellation-shell">
+        <canvas id="constellationCanvas"></canvas>
+
+        <div class="constellation-hud-tl">
+          <h3>VOID CONSTELLATION</h3>
+          <p>Drag to Pan • Scroll to Zoom • Click Stars to Awaken</p>
+          <div id="constellationLegend" class="branch-legend">
+            <span class="b-pill b-frac">● Fracture</span>
+            <span class="b-pill b-swarm">● Swarm</span>
+            <span class="b-pill b-maw">● Void Maw</span>
+            <span class="b-pill b-eng">● Engineering</span>
+          </div>
+          <div id="constellationCount" class="star-counter">Stars Awakened: 0 / 33</div>
+        </div>
+
+        <div class="constellation-controls">
+          <button id="btnZoomIn" class="zoom-btn" title="Zoom In">+</button>
+          <button id="btnZoomOut" class="zoom-btn" title="Zoom Out">−</button>
+          <button id="btnZoomReset" class="zoom-btn wide" title="Center View">RESET</button>
+        </div>
+
+        <div id="constellationTooltip" class="constellation-tooltip hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DETERMINISTIC RELIC FORGE -->
+    <section id="tab-relics" class="tab-panel">
+      <div class="relic-layout">
+        <!-- Left: Equipped Relics + Forge CTA -->
+        <aside class="panel-card relic-left">
+          <div class="panel-head">
+            <h3>EQUIPPED RELICS</h3>
+            <span id="equippedSlotCount" class="panel-sub">0 / 3 Slots</span>
+          </div>
+          <div id="equippedRelicsList" class="equipped-relics-list"></div>
+
+          <div class="forge-cta-box">
+            <button id="btnForgeRelic" class="forge-btn">
+              <span>❖ FORGE NEW RELIC</span>
+              <span id="forgeRelicCost" class="forge-cost">5 Relic Shards</span>
+            </button>
+            <p class="forge-tip">Relic Shards drop from Core Sentinels, Dyson Turrets, and Planetoid Core Shatters.</p>
+          </div>
+        </aside>
+
+        <!-- Center: Deterministic Forge Anvil -->
+        <div class="panel-card relic-anvil-col">
+          <div class="panel-head">
+            <h3>VOID FORGE ANVIL</h3>
+            <span class="panel-sub">Deterministic Tier Upgrades • Seal Mod • Void Corruption</span>
+          </div>
+          <div id="relicAnvilPanel" class="relic-anvil-panel">
+            <div class="empty-anvil">Select an equipped or vaulted Relic to craft, upgrade affix tiers, seal a favorite mod, or Corrupt it for a Void Mutation.</div>
+          </div>
+        </div>
+
+        <!-- Right: Relic Vault -->
+        <aside class="panel-card relic-vault-col">
+          <div class="panel-head">
+            <h3>RELIC VAULT</h3>
+            <span class="panel-sub">Click to Inspect / Craft</span>
+          </div>
+          <div id="relicVaultList" class="relic-vault-list"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Save / Export / Reset Modal -->
+  <div id="saveModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>SAVE DATA &amp; PERSISTENCE</h3>
+        <button id="btnCloseSaveModal" class="dismiss-btn">✕</button>
+      </div>
+      <p class="modal-desc">Progress autosaves locally after every dive and upgrade. Export a backup code or restore below.</p>
+      <textarea id="saveTextarea" rows="5" placeholder="Exported save string will appear here, or paste a save string to import..."></textarea>
+      <div id="saveStatusMsg" class="save-status"></div>
+      <div class="modal-actions">
+        <button id="btnExportSave" class="action-btn">EXPORT SAVE</button>
+        <button id="btnImportSave" class="action-btn">IMPORT SAVE</button>
+        <button id="btnResetSave" class="action-btn danger">RESET ALL PROGRESS</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

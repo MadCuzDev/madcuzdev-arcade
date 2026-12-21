@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MADCuzDEV // Custom Prototype Arcade</title>
+  <style>
+    :root {
+      --bg: #06080f;
+      --panel: rgba(14, 19, 32, 0.82);
+      --border: rgba(130, 175, 255, 0.16);
+      --text: #e8eefc;
+      --muted: #8f9bb8;
+      --c1: #36f1cd;
+      --c2: #ff6b4a;
+      --c3: #c77dff;
+      --c4: #ffb84d;
+      --c5: #ff6ec7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px 56px;
+    }
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1260px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 42px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #7cc4ff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(124, 196, 255, 0.28);
+      background: rgba(16, 28, 52, 0.65);
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4.2vw, 3.3rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 10%, #a8d4ff 55%, #66f2d5 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+    .subtitle {
+      max-width: 720px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.55;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 24px;
+    }
+    @media (max-width: 520px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+      transition: transform 0.28s cubic-bezier(.2,.8,.2,1), border-color 0.28s, box-shadow 0.28s;
+      text-decoration: none;
+      color: inherit;
+    }
+    .card:hover {
+      transform: translateY(-8px);
+      border-color: var(--accent);
+      box-shadow: 0 24px 60px -15px rgba(0,0,0,0.75), 0 0 36px -8px var(--glow);
+    }
+    .preview {
+      position: relative;
+      height: 210px;
+      width: 100%;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: #070a14;
+    }
+    .preview canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(6, 9, 18, 0.82);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+    .body {
+      padding: 22px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .card h2 {
+      font-size: 1.48rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+    .genre {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+    }
+    .desc {
+      color: #b7c3df;
+      font-size: 0.93rem;
+      line-height: 1.55;
+      margin-bottom: 16px;
+      flex: 1;
+    }
+    .dna {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+    .pill {
+      font-size: 0.74rem;
+      color: #c7d5f3;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.09);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+    .cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, var(--btn-a), var(--btn-b));
+      color: #050811;
+      transition: filter 0.2s, transform 0.2s;
+    }
+    .card:hover .cta { filter: brightness(1.12); }
+    footer {
+      margin-top: 34px;
+      text-align: center;
+      color: #6b7896;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Tailored From 20,452 Hours on Steam</div>
+      <h1>Custom Prototype Arcade</h1>
+      <p class="subtitle">
+        Five distinct playable prototypes built around your core obsessions—combinatorial buildcraft,
+        combat-driven automation, tactical swarms, arcade roguelite action, and Roblox-style multi-layer incrementals—with custom procedural graphics &amp; synth audio.
+      </p>
+    </header>
+
+    <div class="grid">
+      <a class="card" href="games/riftfoundry/index.html" style="--accent:#36f1cd; --glow:rgba(54,241,205,0.45); --btn-a:#36f1cd; --btn-b:#4cb8ff;">
+        <div class="preview">
+          <canvas id="prev1"></canvas>
+          <span class="badge">01 // Action + Factory ARPG</span>
+        </div>
+        <div class="body">
+          <div class="title-row"><h2>RIFTFOUNDRY</h2></div>
+          <div class="genre">Kinetic Pilot &bull; Battlefield Micro-Factory &bull; Extraction</div>
+          <p class="desc">
+            Pilot a twin-stick Command Rig into hostile asteroid rifts, snap-link wireless micro-foundries and
+            drone hives mid-combat, socket PoE-style trigger chips into your rig and power grid, then extract or
+            overclock deeper for persistent Orbital Constellation upgrades.
+          </p>
+          <div class="dna">
+            <span class="pill">Path of Exile</span>
+            <span class="pill">Mindustry</span>
+            <span class="pill">Nova Drift</span>
+            <span class="pill">Astroloot</span>
+            <span class="pill">ARC Raiders</span>
+          </div>
+          <div class="cta"><span>LAUNCH RIFTFOUNDRY</span><span>&rarr;</span></div>
+        </div>
+      </a>
+
+      <a class="card" href="games/ironlegion/index.html" style="--accent:#ff7849; --glow:rgba(255,120,73,0.45); --btn-a:#ff9a5a; --btn-b:#ff5858;">
+        <div class="preview">
+          <canvas id="prev2"></canvas>
+          <span class="badge">02 // Tactical Swarm Commander</span>
+        </div>
+        <div class="body">
+          <div class="title-row"><h2>IRONLEGION: COUNTER-FORGE</h2></div>
+          <div class="genre">Real-Time Bridge Control &bull; Counter-Draft &bull; Support Gems</div>
+          <p class="desc">
+            Command dual-lane skirmishes for Arcane Bridge dominance. Deploy a rotating tactical deck, unleash
+            commander abilities, read incoming rival counter-telemetry, and forge PoE-style Support Gems directly
+            onto individual unit cards between rounds.
+          </p>
+          <div class="dna">
+            <span class="pill">Minion Masters</span>
+            <span class="pill">Mechabellum</span>
+            <span class="pill">Bannerlord</span>
+            <span class="pill">Bloons TD 6</span>
+            <span class="pill">PoE Links</span>
+          </div>
+          <div class="cta"><span>LAUNCH IRONLEGION</span><span>&rarr;</span></div>
+        </div>
+      </a>
+
+      <a class="card" href="games/voidcore/index.html" style="--accent:#c77dff; --glow:rgba(199,125,255,0.45); --btn-a:#d59bff; --btn-b:#7b8cff;">
+        <div class="preview">
+          <canvas id="prev3"></canvas>
+          <span class="badge">03 // Physics-Mining Incremental</span>
+        </div>
+        <div class="body">
+          <div class="title-row"><h2>VOIDCORE BREAKER</h2></div>
+          <div class="genre">Destructible Planetoid &bull; Modular Ship Grid &bull; Skill Web</div>
+          <p class="desc">
+            Shatter layered crystalline planetoids with a gravity mining beam and orbiting slammer swarms, feed
+            tumbling ore into a Void Maw, snap adjacency-buffed weapon modules onto your custom ship grid, and
+            crack open a zoomable constellation tree &amp; Relic Forge.
+          </p>
+          <div class="dna">
+            <span class="pill">Swarmslam</span>
+            <span class="pill">Keep on Mining</span>
+            <span class="pill">Cosmoteer</span>
+            <span class="pill">Robocraft</span>
+            <span class="pill">Astroloot</span>
+          </div>
+          <div class="cta"><span>LAUNCH VOIDCORE BREAKER</span><span>&rarr;</span></div>
+        </div>
+      </a>
+
+      <a class="card" href="games/helios-breach/index.html" style="--accent:#ffb84d; --glow:rgba(255,184,77,0.45); --btn-a:#ffd275; --btn-b:#ff7b4a;">
+        <div class="preview">
+          <canvas id="prev4"></canvas>
+          <span class="badge">04 // Pure Canvas Arcade Roguelite</span>
+        </div>
+        <div class="body">
+          <div class="title-row"><h2>HELIOS BREACH</h2></div>
+          <div class="genre">18 Breaches &bull; 3 Dyson Wardens &bull; Combo Synergies</div>
+          <p class="desc">
+            Zero-clutter 16:9 arcade flow in the Vesper Drive mold—piloting an interceptor across a fractured Dyson
+            sun. Draft 12 stackable mods after each wave, awaken PoE-style duo synergies (Storm Swarm, Sunbreaker,
+            Blade Tempest), and unleash Q Overdrive novas into endless mode.
+          </p>
+          <div class="dna">
+            <span class="pill">Vesper Drive Style</span>
+            <span class="pill">Nova Drift</span>
+            <span class="pill">Astroloot</span>
+            <span class="pill">Swarm Drones</span>
+            <span class="pill">Endless</span>
+          </div>
+          <div class="cta"><span>LAUNCH HELIOS BREACH</span><span>&rarr;</span></div>
+        </div>
+      </a>
+
+      <a class="card" href="games/runecore/index.html" style="--accent:#ff6ec7; --glow:rgba(255,110,199,0.45); --btn-a:#ff8ad4; --btn-b:#78e2ff;">
+        <div class="preview">
+          <canvas id="prev5"></canvas>
+          <span class="badge">05 // Roblox-Style Incremental</span>
+        </div>
+        <div class="body">
+          <div class="title-row"><h2>RUNECORE INCREMENTAL</h2></div>
+          <div class="genre">Walkable 2.5D Island &bull; Pressure Plates &bull; Kitten Squad</div>
+          <p class="desc">
+            Walk around a floating Roblox-style archipelago with your Kitten &amp; Pet squad trailing behind you.
+            Step on glowing pressure plates to roll 1-in-N Runes, crack Lootboxes for 3-slot pet gear, buy floor
+            button upgrades, and cross Prestige/Ascension/Singularity portals with % per second scaling.
+          </p>
+          <div class="dna">
+            <span class="pill">% Per Second</span>
+            <span class="pill">Layer Automation</span>
+            <span class="pill">Kitten Pets</span>
+            <span class="pill">Lootbox Gear</span>
+            <span class="pill">Roblox Runes</span>
+          </div>
+          <div class="cta"><span>LAUNCH RUNECORE</span><span>&rarr;</span></div>
+        </div>
+      </a>
+    </div>
+
+    <footer>
+      All 5 prototypes save progress locally in your browser &bull; Built with custom Canvas 2D shaders, particle physics &amp; Web Audio synthesis.
+    </footer>
+  </div>
+
+  <script>
+    // Subtle starfield background
+    const bg = document.getElementById('bgCanvas');
+    const bctx = bg.getContext('2d');
+    const stars = Array.from({ length: 130 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.3,
+      s: Math.random() * 0.00025 + 0.00005, a: Math.random() * Math.PI * 2
+    }));
+    function resizeBg() {
+      bg.width = window.innerWidth * devicePixelRatio;
+      bg.height = window.innerHeight * devicePixelRatio;
+    }
+    window.addEventListener('resize', resizeBg);
+    resizeBg();
+
+    // Live animated procedural mini-previews for each card
+    const c1 = document.getElementById('prev1'), x1 = c1.getContext('2d');
+    const c2 = document.getElementById('prev2'), x2 = c2.getContext('2d');
+    const c3 = document.getElementById('prev3'), x3 = c3.getContext('2d');
+    const c4 = document.getElementById('prev4'), x4 = c4.getContext('2d');
+    const c5 = document.getElementById('prev5'), x5 = c5.getContext('2d');
+    [c1, c2, c3, c4, c5].forEach(c => { c.width = 480; c.height = 240; });
+
+    function drawLoop(t) {
+      const time = t * 0.001;
+
+      // BG
+      bctx.clearRect(0, 0, bg.width, bg.height);
+      const grad = bctx.createRadialGradient(bg.width * 0.5, bg.height * 0.15, 0, bg.width * 0.5, bg.height * 0.5, bg.width * 0.8);
+      grad.addColorStop(0, '#101a33');
+      grad.addColorStop(0.55, '#070b16');
+      grad.addColorStop(1, '#04060c');
+      bctx.fillStyle = grad;
+      bctx.fillRect(0, 0, bg.width, bg.height);
+      for (const s of stars) {
+        s.y = (s.y + s.s) % 1;
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2 + s.a));
+        bctx.fillStyle = `rgba(180,215,255,${alpha})`;
+        bctx.beginPath();
+        bctx.arc(s.x * bg.width, s.y * bg.height, s.r * devicePixelRatio, 0, Math.PI * 2);
+        bctx.fill();
+      }
+
+      // Preview 1: RIFTFOUNDRY (hex nodes + plasma conduits + orbiting drones)
+      x1.fillStyle = '#060c18';
+      x1.fillRect(0, 0, 480, 240);
+      const g1 = x1.createRadialGradient(240, 120, 10, 240, 120, 220);
+      g1.addColorStop(0, 'rgba(30,110,120,0.28)');
+      g1.addColorStop(1, 'rgba(6,12,24,0)');
+      x1.fillStyle = g1;
+      x1.fillRect(0, 0, 480, 240);
+      const nodes = [[120,140],[240,90],[360,145],[240,175]];
+      x1.strokeStyle = 'rgba(54,241,205,0.55)';
+      x1.lineWidth = 2.5;
+      [[0,1],[1,2],[0,3],[3,2],[1,3]].forEach(([a,b], idx) => {
+        x1.beginPath();
+        x1.moveTo(nodes[a][0], nodes[a][1]);
+        x1.lineTo(nodes[b][0], nodes[b][1]);
+        x1.stroke();
+        const p = (time * 0.7 + idx * 0.22) % 1;
+        const px = nodes[a][0] + (nodes[b][0] - nodes[a][0]) * p;
+        const py = nodes[a][1] + (nodes[b][1] - nodes[a][1]) * p;
+        x1.fillStyle = '#9effec';
+        x1.beginPath(); x1.arc(px, py, 3.5, 0, Math.PI * 2); x1.fill();
+      });
+      nodes.forEach(([nx, ny], i) => {
+        x1.save(); x1.translate(nx, ny); x1.rotate(time * (i % 2 ? 0.5 : -0.4));
+        x1.fillStyle = '#0d2236'; x1.strokeStyle = '#36f1cd'; x1.lineWidth = 2;
+        x1.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          const r = 16;
+          k === 0 ? x1.moveTo(Math.cos(ang)*r, Math.sin(ang)*r) : x1.lineTo(Math.cos(ang)*r, Math.sin(ang)*r);
+        }
+        x1.closePath(); x1.fill(); x1.stroke();
+        x1.restore();
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = time * 1.6 + (i / 12) * Math.PI * 2;
+        const rx = 240 + Math.cos(ang) * (75 + 16 * Math.sin(time * 2 + i));
+        const ry = 120 + Math.sin(ang * 1.3) * 52;
+        x1.fillStyle = i % 3 === 0 ? '#ffd166' : '#56f5ff';
+        x1.beginPath(); x1.arc(rx, ry, 3, 0, Math.PI * 2); x1.fill();
+      }
+
+      // Preview 2: IRONLEGION (dual glowing bridges + clashing armies)
+      x2.fillStyle = '#0e0910';
+      x2.fillRect(0, 0, 480, 240);
+      const g2 = x2.createRadialGradient(240, 120, 10, 240, 120, 220);
+      g2.addColorStop(0, 'rgba(255,100,60,0.22)');
+      g2.addColorStop(1, 'rgba(14,9,16,0)');
+      x2.fillStyle = g2; x2.fillRect(0, 0, 480, 240);
+      [68, 172].forEach((ly, li) => {
+        x2.fillStyle = 'rgba(255,255,255,0.04)';
+        x2.fillRect(30, ly - 24, 420, 48);
+        x2.strokeStyle = li === 0 ? 'rgba(80,210,255,0.45)' : 'rgba(255,120,73,0.45)';
+        x2.lineWidth = 2;
+        x2.strokeRect(216, ly - 22, 48, 44);
+      });
+      for (let i = 0; i < 10; i++) {
+        const lane = i % 2 === 0 ? 68 : 172;
+        const prog = ((time * 0.35 + i * 0.13) % 1);
+        const bx = 45 + prog * 185;
+        const rx = 435 - prog * 185;
+        x2.fillStyle = '#4ad8ff';
+        x2.beginPath(); x2.arc(bx, lane + Math.sin(time*5+i)*7, 4.5, 0, Math.PI*2); x2.fill();
+        x2.fillStyle = '#ff6542';
+        x2.beginPath(); x2.arc(rx, lane - Math.sin(time*5+i)*7, 4.5, 0, Math.PI*2); x2.fill();
+      }
+      const pulse = 10 + Math.sin(time * 7) * 5;
+      x2.strokeStyle = 'rgba(255,215,120,0.75)';
+      x2.lineWidth = 2;
+      x2.beginPath(); x2.arc(240, 68, pulse, 0, Math.PI*2); x2.stroke();
+      x2.beginPath(); x2.arc(240, 172, 14 - pulse * 0.4, 0, Math.PI*2); x2.stroke();
+
+      // Preview 3: VOIDCORE BREAKER (layered planetoid + mining laser + orbiting shards)
+      x3.fillStyle = '#090614';
+      x3.fillRect(0, 0, 480, 240);
+      const g3 = x3.createRadialGradient(240, 120, 10, 240, 120, 180);
+      g3.addColorStop(0, 'rgba(199,125,255,0.34)');
+      g3.addColorStop(1, 'rgba(9,6,20,0)');
+      x3.fillStyle = g3; x3.fillRect(0, 0, 480, 240);
+      x3.save(); x3.translate(240, 120); x3.rotate(time * 0.35);
+      [[56,'#2b2248','#7c60b8'],[38,'#4f2b82','#c77dff'],[20,'#ff7ae5','#fff2a6']].forEach(([r, fill, stroke]) => {
+        x3.fillStyle = fill; x3.strokeStyle = stroke; x3.lineWidth = 2;
+        x3.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const rr = r + (k % 2 ? 3 : -2);
+          k === 0 ? x3.moveTo(Math.cos(a)*rr, Math.sin(a)*rr) : x3.lineTo(Math.cos(a)*rr, Math.sin(a)*rr);
+        }
+        x3.closePath(); x3.fill(); x3.stroke();
+      });
+      x3.restore();
+      const sx = 240 + Math.cos(time * 1.1) * 110;
+      const sy = 120 + Math.sin(time * 1.1) * 76;
+      x3.strokeStyle = 'rgba(255, 190, 90, 0.85)';
+      x3.lineWidth = 3.5;
+      x3.beginPath(); x3.moveTo(sx, sy); x3.lineTo(240 + Math.cos(time*1.1)*42, 120 + Math.sin(time*1.1)*42); x3.stroke();
+      x3.fillStyle = '#e2f4ff';
+      x3.beginPath(); x3.arc(sx, sy, 6, 0, Math.PI*2); x3.fill();
+      for (let i = 0; i < 14; i++) {
+        const a = time * 2.1 + i * 0.7;
+        const d = 62 + ((time * 35 + i * 17) % 48);
+        x3.fillStyle = i % 2 ? '#c77dff' : '#ffd166';
+        x3.fillRect(240 + Math.cos(a)*d - 2, 120 + Math.sin(a)*d - 2, 4, 4);
+      }
+
+      // Preview 4: HELIOS BREACH (blazing Dyson sun + fractured ring + interceptor + slammer escorts)
+      x4.fillStyle = '#060812';
+      x4.fillRect(0, 0, 480, 240);
+      const g4 = x4.createRadialGradient(330, 125, 10, 330, 125, 180);
+      g4.addColorStop(0, 'rgba(255,165,65,0.55)');
+      g4.addColorStop(0.5, 'rgba(230,75,45,0.18)');
+      g4.addColorStop(1, 'rgba(6,8,18,0)');
+      x4.fillStyle = g4;
+      x4.fillRect(0, 0, 480, 240);
+      x4.save(); x4.translate(335, 125); x4.rotate(-0.32);
+      const sg = x4.createRadialGradient(-24, -26, 4, 0, 0, 68);
+      sg.addColorStop(0, '#fff4cf'); sg.addColorStop(0.4, '#ffb84d'); sg.addColorStop(0.85, '#b83228'); sg.addColorStop(1, '#260b18');
+      x4.fillStyle = sg;
+      x4.beginPath(); x4.arc(0, 0, 62, 0, Math.PI * 2); x4.fill();
+      x4.strokeStyle = 'rgba(255,205,120,0.75)'; x4.lineWidth = 4;
+      x4.beginPath(); x4.ellipse(0, 0, 104, 18, 0, -0.15, Math.PI + 0.15); x4.stroke();
+      x4.strokeStyle = 'rgba(78,242,255,0.7)'; x4.lineWidth = 1.6;
+      x4.beginPath(); x4.ellipse(0, 0, 100, 16, 0, 0.25, Math.PI - 0.25); x4.stroke();
+      x4.restore();
+      const ix = 155 + Math.cos(time * 1.4) * 18, iy = 122 + Math.sin(time * 1.7) * 16;
+      x4.strokeStyle = 'rgba(78,242,255,0.85)'; x4.lineWidth = 2.5;
+      for (let k = -1; k <= 1; k++) {
+        const bx = ix + 24 + ((time * 220 + (k + 1) * 35) % 140);
+        const by = iy + k * 14;
+        x4.beginPath(); x4.moveTo(bx, by); x4.lineTo(bx - 16, by); x4.stroke();
+      }
+      x4.save(); x4.translate(ix, iy);
+      x4.fillStyle = '#f7faff';
+      x4.beginPath(); x4.moveTo(18, 0); x4.lineTo(-10, -12); x4.lineTo(-5, 0); x4.lineTo(-10, 12); x4.closePath(); x4.fill();
+      x4.fillStyle = '#4ef2ff';
+      x4.beginPath(); x4.moveTo(-8, -3); x4.lineTo(-22 - Math.sin(time * 30) * 4, 0); x4.lineTo(-8, 3); x4.closePath(); x4.fill();
+      x4.restore();
+      for (let i = 0; i < 3; i++) {
+        const oa = time * 2.2 + i * (Math.PI * 2 / 3);
+        x4.fillStyle = '#4df5a8';
+        x4.beginPath(); x4.arc(ix + Math.cos(oa) * 38, iy + Math.sin(oa) * 28, 3.2, 0, Math.PI * 2); x4.fill();
+      }
+
+      // Preview 5: RUNECORE INCREMENTAL (glowing rune shrine + light pillars + orbiting Stardust Kitten)
+      x5.fillStyle = '#0a0618';
+      x5.fillRect(0, 0, 480, 240);
+      const g5 = x5.createRadialGradient(240, 125, 10, 240, 125, 200);
+      g5.addColorStop(0, 'rgba(255,110,199,0.38)');
+      g5.addColorStop(0.55, 'rgba(110,190,255,0.16)');
+      g5.addColorStop(1, 'rgba(10,6,24,0)');
+      x5.fillStyle = g5;
+      x5.fillRect(0, 0, 480, 240);
+      // Rarity light pillars on rune pedestals
+      [[115, '#4ef2ff'], [240, '#ff6ec7'], [365, '#ffd166']].forEach(([px, col], idx) => {
+        const h = 85 + Math.sin(time * 2.6 + idx * 1.4) * 24;
+        const pg = x5.createLinearGradient(px, 210, px, 210 - h);
+        pg.addColorStop(0, col + '99');
+        pg.addColorStop(1, col + '00');
+        x5.fillStyle = pg;
+        x5.fillRect(px - 16, 210 - h, 32, h);
+        x5.fillStyle = '#1b1433'; x5.strokeStyle = col; x5.lineWidth = 2;
+        x5.beginPath(); x5.ellipse(px, 208, 28, 9, 0, 0, Math.PI * 2); x5.fill(); x5.stroke();
+      });
+      // Rotating central Rune Core diamond
+      x5.save(); x5.translate(240, 118); x5.rotate(time * 0.55);
+      x5.strokeStyle = 'rgba(120,226,255,0.55)'; x5.lineWidth = 1.6;
+      x5.beginPath(); x5.arc(0, 0, 44, 0, Math.PI * 2); x5.stroke();
+      x5.fillStyle = '#ff6ec7'; x5.strokeStyle = '#ffffff'; x5.lineWidth = 2;
+      x5.beginPath(); x5.moveTo(0, -24); x5.lineTo(18, 0); x5.lineTo(0, 24); x5.lineTo(-18, 0); x5.closePath();
+      x5.fill(); x5.stroke();
+      x5.restore();
+      // Orbiting Stardust Kitten with ears & halo!
+      const kx = 240 + Math.cos(time * 1.35) * 94;
+      const ky = 114 + Math.sin(time * 1.35) * 44;
+      x5.save(); x5.translate(kx, ky);
+      x5.strokeStyle = '#ffd166'; x5.lineWidth = 1.8;
+      x5.beginPath(); x5.ellipse(0, -17, 10, 3.5, 0, 0, Math.PI * 2); x5.stroke();
+      x5.fillStyle = '#ffe9f7'; x5.strokeStyle = '#ff6ec7'; x5.lineWidth = 1.5;
+      x5.beginPath(); x5.arc(0, 0, 11, 0, Math.PI * 2); x5.fill(); x5.stroke();
+      x5.beginPath(); x5.moveTo(-9, -6); x5.lineTo(-11, -15); x5.lineTo(-2, -10); x5.closePath(); x5.fill(); x5.stroke();
+      x5.beginPath(); x5.moveTo(9, -6); x5.lineTo(11, -15); x5.lineTo(2, -10); x5.closePath(); x5.fill(); x5.stroke();
+      x5.fillStyle = '#241438';
+      x5.beginPath(); x5.arc(-3.8, -1, 1.8, 0, Math.PI * 2); x5.arc(3.8, -1, 1.8, 0, Math.PI * 2); x5.fill();
+      x5.restore();
+
+      requestAnimationFrame(drawLoop);
+    }
+    requestAnimationFrame(drawLoop);
+  </script>
+</body>
+</html>

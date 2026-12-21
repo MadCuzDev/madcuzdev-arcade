@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RUNECORE INCREMENTAL — MadCuzDev Arcade</title>
+  <link rel="stylesheet" href="style.css?v=11">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- TOP COMPACT CURRENCY RIBBON -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <a href="../../index.html" class="hub-link" title="Back to Arcade Hub">← Arcade Hub</a>
+        <div class="brand-title">
+          <span class="brand-gem">◆</span>
+          <div>
+            <h1>RUNECORE</h1>
+            <span class="brand-sub">ISLAND WORLD</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="currency-ribbon" id="currencyRibbon">
+        <div class="curr-pill curr-energy" title="Flux Energy (Layer 1)">
+          <div class="curr-icon">⚡</div>
+          <div class="curr-meta">
+            <span class="curr-label">FLUX</span>
+            <span class="curr-val" id="statEnergy">0</span>
+            <span class="curr-rate" id="statEnergyRate">+0/s</span>
+          </div>
+        </div>
+
+        <div class="curr-pill curr-prestige" title="Prestige Points (Layer 2)">
+          <div class="curr-icon">✦</div>
+          <div class="curr-meta">
+            <span class="curr-label">PRESTIGE</span>
+            <span class="curr-val" id="statPP">0</span>
+            <span class="curr-rate curr-pct" id="statPPRate">Reset at 12K ⚡</span>
+          </div>
+        </div>
+
+        <div class="curr-pill curr-ascension locked-soft" id="pillAC" title="Ascension Crystals (Layer 3)">
+          <div class="curr-icon">❖</div>
+          <div class="curr-meta">
+            <span class="curr-label">ASCENSION</span>
+            <span class="curr-val" id="statAC">0</span>
+            <span class="curr-rate curr-pct" id="statACRate">Unlocks at 1.2K PP</span>
+          </div>
+        </div>
+
+        <div class="curr-pill curr-void locked-soft" id="pillVE" title="Void Essence (Layer 4)">
+          <div class="curr-icon">◎</div>
+          <div class="curr-meta">
+            <span class="curr-label">VOID</span>
+            <span class="curr-val" id="statVE">0</span>
+            <span class="curr-rate curr-pct" id="statVERate">Unlocks at 1K AC</span>
+          </div>
+        </div>
+
+        <div class="curr-pill curr-scrap" title="Star Scrap & Live Rune Luck">
+          <div class="curr-icon">⚙</div>
+          <div class="curr-meta">
+            <span class="curr-label">SCRAP</span>
+            <span class="curr-val" id="statScrap">0</span>
+            <span class="curr-rate" id="statLuckMini">Luck 1.00×</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="hdr-btn hdr-auto" id="btnToggleAutoDrawer" title="Automation Command Matrix [T]">
+          <span>🤖</span>
+          <span>Auto</span>
+          <span class="hdr-badge" id="autoActiveCount">0</span>
+        </button>
+        <button class="hdr-btn" id="btnMute" title="Audio Mixer &amp; Volume Sliders">🔊</button>
+        <button class="hdr-btn" id="btnSettings" title="Save, Export, Import &amp; Stats">⚙</button>
+      </div>
+    </header>
+
+    <!-- COMPACT AUDIO MIXER POPOVER -->
+    <div class="audio-popover hidden" id="audioPopover">
+      <div class="audio-pop-head">
+        <span>🔊 Audio Mixer</span>
+        <div class="audio-pop-btns">
+          <button class="btn-ghost btn-xs" id="btnMuteAllToggle">Mute All</button>
+          <button class="btn-ghost btn-xs" id="btnResetAudio">Reset</button>
+        </div>
+      </div>
+      <div class="audio-slider-list">
+        <label class="audio-row">
+          <div class="audio-row-top"><span>🎚 Master Volume</span><strong id="volLblMaster">85%</strong></div>
+          <input type="range" min="0" max="100" value="85" class="vol-slider" data-vol="master" id="volMaster">
+        </label>
+        <label class="audio-row audio-row-highlight">
+          <div class="audio-row-top"><span>🤖 Auto-Roll &amp; Auto-Loot</span><strong id="volLblAuto">25%</strong></div>
+          <input type="range" min="0" max="100" value="25" class="vol-slider" data-vol="auto" id="volAuto">
+        </label>
+        <label class="audio-row">
+          <div class="audio-row-top"><span>🎁 Manual Runes, Crates &amp; Pets</span><strong id="volLblLoot">80%</strong></div>
+          <input type="range" min="0" max="100" value="80" class="vol-slider" data-vol="loot" id="volLoot">
+        </label>
+        <label class="audio-row">
+          <div class="audio-row-top"><span>⚡ Core Harvest &amp; Movement</span><strong id="volLblCore">75%</strong></div>
+          <input type="range" min="0" max="100" value="75" class="vol-slider" data-vol="core" id="volCore">
+        </label>
+        <label class="audio-row">
+          <div class="audio-row-top"><span>⚙ Upgrades &amp; Pressure Plates</span><strong id="volLblUi">75%</strong></div>
+          <input type="range" min="0" max="100" value="75" class="vol-slider" data-vol="ui" id="volUi">
+        </label>
+        <label class="audio-row">
+          <div class="audio-row-top"><span>✦ Prestige &amp; Portal Warps</span><strong id="volLblPrestige">85%</strong></div>
+          <input type="range" min="0" max="100" value="85" class="vol-slider" data-vol="prestige" id="volPrestige">
+        </label>
+      </div>
+    </div>
+
+    <!-- FULL-VIEWPORT 2.5D WALKABLE FLOATING ISLAND WORLD -->
+    <main class="world-viewport" id="worldViewport">
+      <canvas id="worldCanvas"></canvas>
+
+      <!-- FLOATING WORLD PRESSURE-PLATE HOVER TOOLTIP -->
+      <div class="world-tooltip hidden" id="worldTooltip"></div>
+
+      <!-- TOP-LEFT FLOATING ZONE & LIVE MULTIPLIERS HUD -->
+      <div class="world-hud-left">
+        <div class="zone-badge" id="hudZoneBadge">
+          <span class="zone-dot" id="hudZoneDot"></span>
+          <span id="hudZoneName">CENTRAL FLUX PLAZA</span>
+        </div>
+        <div class="hud-chips-row">
+          <div class="hud-chip" id="hudClickPower">Click: +1.5 ⚡</div>
+          <div class="hud-chip hud-chip-luck" id="hudRuneLuck">Rune Luck: 1.00×</div>
+          <div class="hud-chip hud-chip-loot" id="hudLootLuck">Box Luck: 1.00×</div>
+          <div class="hud-chip" id="hudGlobalMult">Mult: 1.00×</div>
+          <div class="hud-chip hud-chip-squad" id="hudSquadCount">Squad: 0 / 3</div>
+        </div>
+        <div class="hud-pct-row">
+          <span class="pct-pill txt-prestige" id="hudPPPct">PP 0.0%/s</span>
+          <span class="pct-pill txt-ascension" id="hudACPct">AC 0.0%/s</span>
+          <span class="pct-pill txt-void" id="hudVEPct">VE 0.0%/s</span>
+          <span class="pct-pill txt-cyan" id="hudBulkMode">Bulk ×1</span>
+        </div>
+      </div>
+
+      <!-- FLOATING MILESTONE GUIDE CTA -->
+      <button class="world-cta hidden" id="worldQuickCta"></button>
+
+      <!-- GENTLY FADING CONTROL HINT -->
+      <div class="control-hint" id="controlHint">
+        <span><strong>WASD</strong> / Arrows Move</span>
+        <span>·</span>
+        <span><strong>Shift</strong> Sprint</span>
+        <span>·</span>
+        <span><strong>Space</strong> Jump</span>
+        <span>·</span>
+        <span><strong>Scroll</strong> Zoom</span>
+        <span>·</span>
+        <span><strong>Click Ground</strong> Auto-Walk</span>
+        <span>·</span>
+        <span>Walk onto glowing plates!</span>
+      </div>
+
+      <!-- LIVE CONTEXTUAL PRESSURE PLATE PROMPT PILL -->
+      <div class="world-prompt hidden" id="worldPrompt">
+        <div class="prompt-head">
+          <strong id="promptTitle">Pressure Plate</strong>
+          <span id="promptDetail" class="muted-xs">Standing on pad...</span>
+        </div>
+        <div class="prompt-bar-track">
+          <div class="prompt-bar-fill" id="promptBarFill"></div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-CENTER ROBLOX-STYLE COMPACT ACTION HOTBAR DOCK -->
+      <nav class="action-dock" aria-label="Quick Menus">
+        <button class="dock-btn" id="dockPets" data-open-modal="pets" title="Pets, Kittens & 3-Slot Loadout [P]">
+          <span class="dock-key">P</span>
+          <span class="dock-ico">🐱</span>
+          <span class="dock-lbl">Pets &amp; Loadout</span>
+          <span class="tab-dot hidden" id="dotPets"></span>
+        </button>
+        <button class="dock-btn" id="dockRunes" data-open-modal="runes" title="Rune Index & 1-in-N Odds [R]">
+          <span class="dock-key">R</span>
+          <span class="dock-ico">◈</span>
+          <span class="dock-lbl">Runes &amp; Index</span>
+          <span class="tab-dot hidden" id="dotRunes"></span>
+        </button>
+        <button class="dock-btn" id="dockGear" data-open-modal="gear" title="Lootboxes, Gear Armory & Salvage [G]">
+          <span class="dock-key">G</span>
+          <span class="dock-ico">🎁</span>
+          <span class="dock-lbl">Gear &amp; Boxes</span>
+          <span class="tab-dot hidden" id="dotLoot"></span>
+        </button>
+        <button class="dock-btn" id="dockUpgrades" data-open-modal="upgrades" title="All 4 Layers Overview [U]">
+          <span class="dock-key">U</span>
+          <span class="dock-ico">⚡</span>
+          <span class="dock-lbl">All Upgrades</span>
+          <span class="tab-dot hidden" id="dotUpgrades"></span>
+        </button>
+        <button class="dock-btn dock-auto" id="dockAuto" data-open-modal="auto" title="Previous-Layer Automation Matrix [T]">
+          <span class="dock-key">T</span>
+          <span class="dock-ico">🤖</span>
+          <span class="dock-lbl">Auto Matrix</span>
+          <span class="dock-badge" id="dockAutoCount">0</span>
+        </button>
+      </nav>
+
+      <!-- BOTTOM-RIGHT INTERACTIVE MINI-MAP + 1-CLICK ZONE TELEPORT PILLS -->
+      <aside class="minimap-card">
+        <div class="minimap-head">
+          <span class="minimap-title">ARCHIPELAGO MAP</span>
+          <span class="muted-xs">Click to Warp</span>
+        </div>
+        <canvas id="minimapCanvas" width="216" height="156" title="Click any island to teleport"></canvas>
+        <div class="teleport-pills" id="teleportPills">
+          <button class="tp-pill tp-core active" data-tp="core">⚡ Core</button>
+          <button class="tp-pill tp-runes" data-tp="runes">◈ Runes</button>
+          <button class="tp-pill tp-pets" data-tp="pets">🐱 Pets</button>
+          <button class="tp-pill tp-prestige" data-tp="prestige">✦ Prestige</button>
+          <button class="tp-pill tp-ascension" data-tp="ascension">❖ Ascend</button>
+          <button class="tp-pill tp-void" data-tp="void">◎ Void</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- ===================================================================== -->
+  <!-- POP-OUT MODALS (PRESERVING 100% OF DEEP INCREMENTAL MECHANICS)        -->
+  <!-- ===================================================================== -->
+
+  <!-- MODAL 1: PETS, KITTENS & 3-SLOT LOADOUT [P] -->
+  <div class="modal-backdrop hidden" id="modalPets">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3>🐱 Pet Squad, Kittens &amp; 3-Slot Equipment Loadout</h3>
+          <p class="muted-sm">Equipped pets physically follow behind your avatar in the world with their visible Aura &amp; Collar!</p>
+        </div>
+        <button class="btn-ghost btn-sm" data-close-modal="modalPets">✕ Close [Esc]</button>
+      </div>
+      <div class="modal-body modal-scroll-panel" id="modalPetsBody">
+        <div class="stats-banner">
+          <div class="sb-item">
+            <span class="muted-xs">ACTIVE SQUAD</span>
+            <strong id="petSquadStat" class="txt-cyan">0 / 3</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">OWNED PETS</span>
+            <strong id="petOwnedStat">0</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">GEAR POWER</span>
+            <strong id="petGearPowerStat" class="txt-gold">0 pts</strong>
+          </div>
+          <div class="sb-actions">
+            <button class="btn-accent btn-sm" id="btnAutoEquipLoadout">⚡ Auto-Equip Best Loadout</button>
+            <button class="btn-secondary btn-sm" id="btnFuseAllPets">✦ Fuse All Possible</button>
+          </div>
+        </div>
+
+        <div class="section-header mt-md">
+          <div>
+            <h2>Active Pet Squad &amp; Equipment Loadout</h2>
+            <p class="muted-sm">Click any Collar, Claws, or Aura slot to equip Lootbox gear.</p>
+          </div>
+        </div>
+        <div class="squad-grid" id="activeSquadGrid"></div>
+
+        <div class="section-header mt-lg">
+          <div>
+            <h2>Pet Egg Hatchery</h2>
+            <p class="muted-sm">Hatch kittens &amp; companions here or by standing on the Egg Incubator Pads on North Island!</p>
+          </div>
+        </div>
+        <div class="egg-grid" id="petEggsGrid"></div>
+
+        <div class="section-header mt-lg">
+          <div>
+            <h2>Pet Roster &amp; Fusion</h2>
+            <p class="muted-sm">Fuse 3 identical pets → ★ Golden (2×) → ★★ Rainbow (4×) → ★★★ Cosmic (8×).</p>
+          </div>
+        </div>
+        <div class="pet-roster-grid" id="petRosterGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RUNES & 1-IN-N ODDS [R] -->
+  <div class="modal-backdrop hidden" id="modalRunes">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3>◈ Rune Compendium &amp; 1-in-N Odds</h3>
+          <p class="muted-sm">Every Rune you discover is <strong>automatically active at the same time</strong> — roll on East Island pedestals to stack all 18!</p>
+        </div>
+        <button class="btn-ghost btn-sm" data-close-modal="modalRunes">✕ Close [Esc]</button>
+      </div>
+      <div class="modal-body modal-scroll-panel" id="modalRunesBody">
+        <div class="stats-banner">
+          <div class="sb-item">
+            <span class="muted-xs">RUNE LUCK</span>
+            <strong id="runeLuckStat" class="txt-cyan">1.00×</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">TOTAL ROLLS</span>
+            <strong id="runeRollsStat">0</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">DISCOVERED</span>
+            <strong id="runeDiscoveredStat">0 / 18</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">ALL-RUNE POWER</span>
+            <strong id="runePowerStat" class="txt-gold">2.0×</strong>
+          </div>
+        </div>
+
+        <div class="roll-feed mt-md" id="runeActiveSummary"></div>
+
+        <div class="section-header mt-lg">
+          <div>
+            <h2>Rune Altars (Authentic 1-in-N RNG)</h2>
+            <p class="muted-sm">Roll directly here or stand on the Pedestal Plates on East Island!</p>
+          </div>
+        </div>
+        <div class="altar-grid" id="runeAltarsGrid"></div>
+
+        <div class="roll-feed" id="runeRollFeed">
+          <span class="muted-xs">Stand on a Rune Pedestal or roll an altar to discover your first Rune!</span>
+        </div>
+
+        <div class="section-header mt-lg">
+          <div>
+            <h2>Rune Index (18 Runes)</h2>
+            <p class="muted-sm">Every duplicate strengthens your passive via <code>1 + bonus × log₂(1 + count)</code>.</p>
+          </div>
+        </div>
+        <div class="rune-index-grid" id="runeIndexGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: GEAR ARMORY & LOOTBOXES [G] -->
+  <div class="modal-backdrop hidden" id="modalGear">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3>🎁 Lootboxes, Gear Armory &amp; Star Scrap Upgrades</h3>
+          <p class="muted-sm">Stand on the 4 Lootbox Pedestals on North Island to crack crates, or upgrade &amp; auto-salvage gear here!</p>
+        </div>
+        <button class="btn-ghost btn-sm" data-close-modal="modalGear">✕ Close [Esc]</button>
+      </div>
+      <div class="modal-body modal-scroll-panel" id="modalGearBody">
+        <div class="stats-banner">
+          <div class="sb-item">
+            <span class="muted-xs">LOOTBOX LUCK</span>
+            <strong id="lootLuckStat" class="txt-gold">1.00×</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">STAR SCRAP</span>
+            <strong id="lootScrapStat" class="txt-cyan">0</strong>
+          </div>
+          <div class="sb-item">
+            <span class="muted-xs">GEAR INVENTORY</span>
+            <strong id="lootInvCountStat">0</strong>
+          </div>
+          <div class="sb-actions">
+            <button class="btn-accent btn-sm" id="btnAutoEquipFromLoot">⚡ Auto-Equip Best Loadout</button>
+          </div>
+        </div>
+
+        <div class="section-header mt-md">
+          <div>
+            <h2>Equipment Lootboxes</h2>
+            <p class="muted-sm">Unbox Collars, Claws, and Auras for your Pets! Higher tiers &amp; Luck unlock Legendary &amp; Mythic gear.</p>
+          </div>
+        </div>
+        <div class="lootbox-grid" id="lootboxesGrid"></div>
+
+        <div class="unbox-showcase hidden" id="unboxShowcase">
+          <div class="unbox-head">
+            <strong id="unboxShowcaseTitle">✨ Lootbox Reveal</strong>
+            <button class="btn-ghost btn-xs" id="btnCloseUnboxShowcase">Dismiss</button>
+          </div>
+          <div class="unbox-cards" id="unboxShowcaseCards"></div>
+        </div>
+
+        <div class="section-header mt-lg">
+          <div>
+            <h2>Gear Armory &amp; Salvage</h2>
+            <p class="muted-sm">Upgrade gear (+1 to +10) with Star Scrap or auto-salvage low rarities.</p>
+          </div>
+          <div class="gear-controls">
+            <label class="ctrl-label">
+              Auto-Salvage:
+              <select id="autoSalvageSelect" class="glass-select">
+                <option value="none">Off</option>
+                <option value="uncommon">&lt; Uncommon</option>
+                <option value="rare">&lt; Rare</option>
+                <option value="epic">&lt; Epic</option>
+                <option value="legendary">&lt; Legendary</option>
+                <option value="mythic">&lt; Mythic</option>
+              </select>
+            </label>
+            <div class="buy-mode-group" id="gearSlotFilter">
+              <button class="pill-btn active" data-slot="all">All</button>
+              <button class="pill-btn" data-slot="collar">Collar</button>
+              <button class="pill-btn" data-slot="claws">Claws</button>
+              <button class="pill-btn" data-slot="aura">Aura</button>
+            </div>
+            <button class="btn-danger-soft btn-xs" id="btnSalvageUnequipped">♻ Salvage Unequipped</button>
+          </div>
+        </div>
+
+        <div class="gear-grid" id="gearArmoryGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ALL 4 LAYERS OVERVIEW [U] -->
+  <div class="modal-backdrop hidden" id="modalUpgrades">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3>⚡ All 4 Layers Overview (Generators, Prestige, Ascension &amp; Void)</h3>
+          <p class="muted-sm">Every button also exists physically on the islands — use this quick view anytime to check stats &amp; %/s rates!</p>
+        </div>
+        <button class="btn-ghost btn-sm" data-close-modal="modalUpgrades">✕ Close [Esc]</button>
+      </div>
+      <div class="modal-body modal-scroll-panel" id="modalUpgradesBody">
+        <div class="subtab-bar">
+          <button class="subtab-btn active" data-layer="flux" id="layerBtnFlux">⚡ Layer 1: Flux</button>
+          <button class="subtab-btn" data-layer="prestige" id="layerBtnPrestige">✦ Layer 2: Prestige</button>
+          <button class="subtab-btn" data-layer="ascension" id="layerBtnAscension">❖ Layer 3: Ascension</button>
+          <button class="subtab-btn" data-layer="void" id="layerBtnVoid">◎ Layer 4: Void</button>
+        </div>
+
+        <div class="layer-section active" id="layerFlux">
+          <div class="section-header">
+            <div>
+              <h2>Flux Generators</h2>
+              <p class="muted-sm">Channel raw cosmic energy into your Rune Core.</p>
+            </div>
+            <div class="buy-mode-group" id="buyModeGroup">
+              <button class="pill-btn active" data-buy="1">x1</button>
+              <button class="pill-btn" data-buy="10">x10</button>
+              <button class="pill-btn" data-buy="max">MAX</button>
+            </div>
+          </div>
+          <div class="card-grid cols-2" id="generatorsList"></div>
+
+          <div class="section-header mt-lg">
+            <div>
+              <h2>Flux Upgrades</h2>
+              <p class="muted-sm">Amplify clicks, generators, crit surges, and luck.</p>
+            </div>
+          </div>
+          <div class="card-grid cols-2" id="fluxUpgradesList"></div>
+        </div>
+
+        <div class="layer-section" id="layerPrestige">
+          <div class="reset-banner banner-prestige">
+            <div class="reset-info">
+              <div class="reset-eyebrow">LAYER 2 • PRESTIGE TREE</div>
+              <h2>Prestige Resonance</h2>
+              <p class="muted-sm">Reset Layer 1 Flux &amp; Generators for <strong>Prestige Points (PP)</strong>. Owned PP boosts Flux Energy by <strong id="ppBonusDisplay">+0%</strong>.</p>
+              <div class="passive-pill-line" id="ppPassiveDetail">Passive Generation: 0.0%/s of pending PP</div>
+            </div>
+            <div class="reset-cta-box">
+              <div class="pending-val txt-prestige" id="pendingPPDisplay">+0 PP</div>
+              <div class="muted-xs" id="nextPPInfo">Need 12.0K run Flux</div>
+              <button class="btn-primary btn-prestige" id="btnDoPrestige" disabled>✦ PRESTIGE NOW</button>
+            </div>
+          </div>
+          <div class="section-header mt-md">
+            <div>
+              <h2>Prestige Upgrades</h2>
+              <p class="muted-sm">Unlock Layer 1 Auto-Buy, % per second passive PP, Pet Squad slots, and Altar II.</p>
+            </div>
+          </div>
+          <div class="card-grid cols-2" id="prestigeUpgradesList"></div>
+        </div>
+
+        <div class="layer-section" id="layerAscension">
+          <div class="reset-banner banner-ascension">
+            <div class="reset-info">
+              <div class="reset-eyebrow">LAYER 3 • ASCENSION TREE</div>
+              <h2>Celestial Ascension</h2>
+              <p class="muted-sm">Reset Layers 1–2 for <strong>Ascension Crystals (AC)</strong>. Owned AC grants <strong id="acBonusDisplay">1.00×</strong> Energy &amp; PP.</p>
+              <div class="passive-pill-line" id="acPassiveDetail">Passive Generation: 0.0%/s of pending AC</div>
+            </div>
+            <div class="reset-cta-box">
+              <div class="pending-val txt-ascension" id="pendingACDisplay">+0 AC</div>
+              <div class="muted-xs" id="nextACInfo">Need 150 run PP</div>
+              <button class="btn-primary btn-ascension" id="btnDoAscension" disabled>❖ ASCEND NOW</button>
+            </div>
+          </div>
+          <div class="section-header mt-md">
+            <div>
+              <h2>Ascension Upgrades</h2>
+              <p class="muted-sm">Unlock Prestige Auto-Buy, Auto-Prestige, %/s AC, Bulk x25, and Altar III.</p>
+            </div>
+          </div>
+          <div class="card-grid cols-2" id="ascensionUpgradesList"></div>
+        </div>
+
+        <div class="layer-section" id="layerVoid">
+          <div class="reset-banner banner-void">
+            <div class="reset-info">
+              <div class="reset-eyebrow">LAYER 4 • SINGULARITY TREE</div>
+              <h2>Void Convergence</h2>
+              <p class="muted-sm">Collapse Layers 1–3 into <strong>Void Essence (VE)</strong>. Owned VE grants an exponential <strong id="veBonusDisplay">1.00×</strong> to ALL prior layers.</p>
+              <div class="passive-pill-line" id="vePassiveDetail">Passive Generation: 0.0%/s of pending VE</div>
+            </div>
+            <div class="reset-cta-box">
+              <div class="pending-val txt-void" id="pendingVEDisplay">+0 VE</div>
+              <div class="muted-xs" id="nextVEInfo">Need 100 run AC</div>
+              <button class="btn-primary btn-void" id="btnDoVoid" disabled>◎ CONVERGE VOID</button>
+            </div>
+          </div>
+          <div class="section-header mt-md">
+            <div>
+              <h2>Void Upgrades</h2>
+              <p class="muted-sm">Unlock Ascension Auto-Buy, Auto-Ascend, %/s VE, 6th Pet Slot, and Exponential Collapse.</p>
+            </div>
+          </div>
+          <div class="card-grid cols-2" id="voidUpgradesList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: AUTOMATION COMMAND MATRIX [T] -->
+  <div class="modal-backdrop hidden" id="autoDrawer">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3>🤖 Automation Command Matrix</h3>
+          <p class="muted-sm">Unlock previous-layer automation through Prestige, Ascension, and Void floor pads. Toggle any unlocked routine below.</p>
+        </div>
+        <button class="btn-ghost btn-sm" id="btnCloseAutoDrawer">✕ Close [Esc]</button>
+      </div>
+      <div class="modal-body">
+        <div class="auto-grid" id="autoGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GEAR EQUIP MODAL (when clicking a pet's equipment slot) -->
+  <div class="modal-backdrop hidden" id="equipModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="equipModalTitle">Equip Gear</h3>
+          <p class="muted-sm" id="equipModalSub">Choose an item for this pet slot.</p>
+        </div>
+        <button class="btn-ghost btn-sm" id="btnCloseEquipModal">✕</button>
+      </div>
+      <div class="modal-body" id="equipModalBody"></div>
+    </div>
+  </div>
+
+  <!-- OFFLINE PROGRESS MODAL -->
+  <div class="modal-backdrop hidden" id="offlineModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🌙 Welcome Back — Offline Progress</h3>
+        <button class="btn-ghost btn-sm" id="btnCloseOfflineModal">✕</button>
+      </div>
+      <div class="modal-body" id="offlineModalBody"></div>
+      <div class="modal-foot">
+        <button class="btn-primary" id="btnClaimOffline">Claim &amp; Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS / SAVE MODAL -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚙ Save Management &amp; Statistics</h3>
+        <button class="btn-ghost btn-sm" id="btnCloseSettingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-summary-grid" id="statsSummaryGrid"></div>
+        <div class="save-actions-row">
+          <button class="btn-accent btn-sm" id="btnSaveNow">💾 Save Now</button>
+          <button class="btn-secondary btn-sm" id="btnExportSave">📤 Export Save</button>
+          <button class="btn-secondary btn-sm" id="btnImportSave">📥 Import Save</button>
+          <button class="btn-danger-soft btn-sm" id="btnHardReset">🗑 Hard Reset</button>
+        </div>
+        <textarea id="saveStringBox" class="save-textarea" placeholder="Exported save code appears here, or paste a save code and click Import Save..."></textarea>
+        <div class="muted-xs" id="saveStatusMsg">Autosaves every 15 seconds to localStorage.</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="break_eternity.min.js?v=11"></script>
+  <script src="data.js?v=11"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="world.js?v=11"></script>
+  <script src="game.js?v=11"></script>
+</body>
+</html>
