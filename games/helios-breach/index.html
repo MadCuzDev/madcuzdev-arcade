@@ -129,6 +129,26 @@
     function tag(s, x, y, col = mut, align = 'left', z = 14) {
       txt(s, x, y, z, col, align, 600, true);
     }
+    function wrapTxt(s, x, y, maxW, lh = 21, z = 14, f = white, weight = 500, mono = false) {
+      c.font = weight + ' ' + z + 'px ' + (mono ? 'Consolas,monospace' : '"Segoe UI",Arial,sans-serif');
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillStyle = f;
+      const words = String(s).split(' ');
+      let lineStr = '', cy = y;
+      for (let i = 0; i < words.length; i++) {
+        const test = lineStr ? lineStr + ' ' + words[i] : words[i];
+        if (c.measureText(test).width > maxW && lineStr) {
+          c.fillText(lineStr, x, cy);
+          lineStr = words[i];
+          cy += lh;
+        } else {
+          lineStr = test;
+        }
+      }
+      if (lineStr) { c.fillText(lineStr, x, cy); cy += lh; }
+      return cy;
+    }
     function bar(x, y, w, h, v, col, bg = '#ffffff1f') {
       box(x, y, w, h, bg, h / 2);
       if (v > 0) box(x, y, max(h * 0.5, w * clamp(v)), h, col, h / 2);
@@ -202,6 +222,9 @@
 
     function save(k, v) { try { localStorage.setItem('helios_breach_' + k, String(v)); } catch {} }
     function read(k) { try { return Number(localStorage.getItem('helios_breach_' + k)) || 0; } catch { return 0; } }
+    function markBit(k, idx) { save(k, read(k) | (1 << idx)); }
+    function hasBit(k, idx) { return !!(read(k) & (1 << idx)); }
+    function countBits(n) { let k = 0; while (n) { k += n & 1; n >>>= 1; } return k; }
     const record = () => 'BEST   ' + read('score').toLocaleString() + ' PTS    /    DEEPEST BREACH   ' + read('deep');
 
     // Painterly Pre-Rendered Dying Sun + Fractured Dyson Ring Backdrop
@@ -315,11 +338,185 @@
       'Swarm Surge  •  high density pack'
     ];
 
+    // Codex Encyclopedia Data (accurate to live engine math)
+    const MOD_INFO = [
+      {
+        role: 'Primary', endless: false,
+        detail: 'Expands your main cannon into a wide spread of angled plasma bolts, saturating lanes at a slight per-bolt damage tradeoff.',
+        stats: [['Bolts / Shot', '1 + 2 per stack (max 9)'], ['Spread Angle', '0.135 rad between bolts'], ['Base Dmg Mult', '×0.88 per stack (-12%)'], ['Max Stacks', '4']],
+        tip: 'High hit-count engine: pairs cleanly with Rail Pierce, Chain Arc, and Crit Matrix.'
+      },
+      {
+        role: 'Ballistics', endless: true,
+        detail: 'Supercharges projectile penetration and raw direct impact damage for both primary bolts and Seeker missiles.',
+        stats: [['Pierce Count', '+1 extra target per stack'], ['Direct Damage', '+22% bolt & missile dmg/stack'], ['Soft Cap', '6 (Uncapped in Endless)'], ['Pool Rule', 'Always remains draftable']],
+        tip: 'Core linear damage scaler. Combines with Supernova to awaken SUNBREAKER.'
+      },
+      {
+        role: 'Chain', endless: false,
+        detail: 'Direct hits have a 55% chance to discharge jagged cyan lightning arcs that leap across nearby hostiles.',
+        stats: [['Trigger Chance', '55% on non-chain hits'], ['Arc Bounces', '1 + stacks (max 6 jumps)'], ['Arc Range / Dmg', '225px  ·  42% + 12%/stack'], ['Max Stacks', '5']],
+        tip: 'Dual-synergy keystone: fuels both STORM SWARM and ARC BARRAGE.'
+      },
+      {
+        role: 'Drones', endless: false,
+        detail: 'Deploys autonomous escort drones that orbit your hull, lock onto targets within 420px, slam them, and ricochet back.',
+        stats: [['Escort Drones', '+2 per stack (max 10)'], ['Slam Damage', '34 + 12/stack (×1.35 Overdrive)'], ['Lock / Recoil', '420px lock  ·  0.34s cooldown'], ['Max Stacks', '5']],
+        tip: 'Excels at hunting off-angle Lancers and Weavers. Combines with Chain Arc into STORM SWARM.'
+      },
+      {
+        role: 'Blast', endless: true,
+        detail: 'Slain hostiles erupt in an expanding solar detonation. Any foe killed by the blast triggers a recursive explosion.',
+        stats: [['Blast Radius', '115px + 14px per stack'], ['Blast Damage', '44 + 22 per extra stack'], ['Chain Blast', 'Recursive on blast kills'], ['Soft Cap', '6 (Uncapped in Endless)']],
+        tip: 'Wipes Swarm Surge packs and Splitter shards. Combines with Rail Pierce into SUNBREAKER.'
+      },
+      {
+        role: 'Cadence', endless: true,
+        detail: 'Accelerates weapon cycling multiplicatively while boosting bolt travel velocity and Seeker missile cadence.',
+        stats: [['Fire Rate', '×1.30 per stack (multiplicative)'], ['Bolt Velocity', '+8% per stack (840 px/s base)'], ['Seeker Rate', '+12% faster volleys/stack'], ['Soft Cap', '5 (Uncapped in Endless)']],
+        tip: 'Stacks cleanly with Solar Overdrive (+55% fire rate) and scales infinitely past Breach 18.'
+      },
+      {
+        role: 'Mobility', endless: false,
+        detail: 'Transforms Phase Dash into an offensive burst that releases a wide violet shockwave while shrinking dash cooldown.',
+        stats: [['Shockwave', '220px radius  ·  75 dmg/stack'], ['Dash Cooldown', '1.65s / (1 + 0.28 × stacks)'], ['i-Frames', '0.36s invulnerability per dash'], ['Max Stacks', '5']],
+        tip: 'High uptime invulnerability + AoE. Combines with Orbit Blades into BLADE TEMPEST.'
+      },
+      {
+        role: 'Sustain', endless: false,
+        detail: 'Reinforces hull capacity immediately on draft, repairs damage on every kill, and accelerates Solar Overdrive charge.',
+        stats: [['Max Hull', '+25 max hull per stack'], ['On-Kill Heal', '+2.2 hull per hostile slain'], ['Overdrive Gain', '+30% charge rate per stack'], ['Max Stacks', '5']],
+        tip: 'Faster Overdrive cycles clear bullets and melt bosses—premier survivability mod for Endless.'
+      },
+      {
+        role: 'Ordnance', endless: false,
+        detail: 'Periodically launches volleys of self-guiding solar missiles that curve sharply into active targets.',
+        stats: [['Missiles / Volley', '+2 per stack (max 10)'], ['Volley Cadence', '1.05s base (faster w/ Overclock)'], ['Base Damage', '38 dmg (2× primary bolt)'], ['Max Stacks', '5']],
+        tip: 'Inherits Rail Pierce damage and Crit Matrix. Combines with Chain Arc into ARC BARRAGE.'
+      },
+      {
+        role: 'Beam', endless: false,
+        detail: 'Projects a continuous violet plasma tether onto the closest hostile, scorching its hull 14×/sec and slowing it.',
+        stats: [['Lock Range', '270px + 35px per stack'], ['Tick Damage', '14/s  ·  (7.5 + 5.5×stacks) dmg'], ['Slow Field', '-48% target movement speed'], ['Max Stacks', '4']],
+        tip: 'Auto-locks nearest threat and gains ×1.55 tick damage during Solar Overdrive.'
+      },
+      {
+        role: 'Precision', endless: false,
+        detail: 'Calibrates targeting cores for high-impact Critical Strikes that burst in gold for 2.2× total damage.',
+        stats: [['Crit Chance', '+20% per stack (80% at max)'], ['Crit Multiplier', '2.2× total damage'], ['Applies To', 'Bolts, arcs, drones, blades & blasts'], ['Max Stacks', '4']],
+        tip: 'Every independent hit rolls crit—massive multiplier alongside Split Volley, Chain Arc, and Supernova.'
+      },
+      {
+        role: 'Defense', endless: false,
+        detail: 'Surrounds your interceptor with spinning cyan plasma saws that vaporize incoming enemy projectiles and slice flankers.',
+        stats: [['Plasma Saws', '+2 per stack (max 8 blades)'], ['Orbit Radius', '62px (217px w/ Blade Tempest)'], ['Slice Damage', '26 + 10/stack (0.24s hit cd)'], ['Max Stacks', '4']],
+        tip: 'Destroys enemy bullets on contact (19px radius). Combines with Blink Nova into BLADE TEMPEST.'
+      }
+    ];
+
+    const SYN_INFO = {
+      stormSwarm: {
+        detail: 'Autonomous Slammer Drones shift to cyan arc-conductors and discharge Chain Arc lightning on every single ram impact.',
+        stats: [['Arc Damage', '65% of drone slam dmg'], ['Bounce Count', '2 + Chain Arc stacks'], ['Trigger Rate', '100% on every drone slam'], ['Overdrive', 'Scales w/ ×1.35 drone boost']]
+      },
+      sunbreaker: {
+        detail: 'Direct primary bolts erupt in a 76px solar detonation around every hostile they pierce—even without scoring a kill.',
+        stats: [['Blast Radius', '76px around pierced foe'], ['Blast Damage', '55% of direct bolt dmg'], ['Trigger Rate', '100% per pierced target'], ['Best Pairing', 'Split Volley + high Rail Pierce']]
+      },
+      bladeTempest: {
+        detail: 'Activating Phase Dash flings your Orbit Blades outward into a massive high-speed ring that sweeps bullets and crowds.',
+        stats: [['Peak Radius', '217px (up from 62px)'], ['Peak Spin', '7.2 rad/s during flare'], ['Sweep Window', '~0.82s outward cyclone'], ['Utility', 'Clears enemy salvos arena-wide']]
+      },
+      seekerArc: {
+        detail: 'Every homing Seeker missile splits into high-voltage Chain Arc lightning upon striking its target.',
+        stats: [['Arc Damage', '75% of missile impact dmg'], ['Bounce Count', '2 + Chain Arc stacks'], ['Trigger Rate', '100% on every missile hit'], ['Best Pairing', 'Overclock + Rail Pierce']]
+      }
+    };
+
+    const CODEX_FOES = [
+      {
+        name: 'DART', role: 'Interceptor', debut: 'Breach 01+', boss: false, type: 0, col: red, sides: 3, blades: 3, r: 22,
+        stats: [['Hull Scale', '1.00× base'], ['Speed', '108–230 px/s'], ['Score Value', '100 base pts'], ['Contact Dmg', '18 hull']],
+        pattern: 'Aggressive ramming craft that accelerates on deeper breaches and rushes straight toward your hull in coordinated packs.',
+        counter: 'Keep moving laterally; Void Tether slows them by 48% and Orbit Blades shred close flankers.'
+      },
+      {
+        name: 'WEAVER', role: 'Mid-Range Skirmisher', debut: 'Breach 01+', boss: false, type: 1, col: violet, sides: 6, blades: 3, r: 25,
+        stats: [['Hull Scale', '1.32× base'], ['Preferred Range', '~280px standoff'], ['Fire Cadence', '2.25s (1.55s Barrage)'], ['Projectile', '1 aimed orb (210 px/s)']],
+        pattern: 'Holds mid-range orbit and backpedals if you rush in, peppering your flight path with aimed crimson plasma shots.',
+        counter: 'Perpendicular strafing avoids every orb; Slammer Drones and Seekers neutralize them while you dodge.'
+      },
+      {
+        name: 'BASTION', role: 'Heavy Gunship', debut: 'Breach 02+', boss: false, type: 2, col: accent, sides: 6, blades: 4, r: 30,
+        stats: [['Hull Scale', '2.30× base'], ['Speed', '64 px/s'], ['Fire Cadence', '2.25s (1.55s Barrage)'], ['Projectile', '3-shot spread fan']],
+        pattern: 'Heavily plated slow cruiser with over double Dart hull. Fires wide 3-bolt fans that lock down narrow corridors.',
+        counter: 'Use Rail Pierce to shoot straight through their bulk into packs behind them; Orbit Blades erase their spread.'
+      },
+      {
+        name: 'SPLITTER', role: 'Fracture Carrier', debut: 'Breach 03+', boss: false, type: 3, col: '#ff7bc3', sides: 4, blades: 3, r: 26,
+        stats: [['Hull Scale', '1.45× base'], ['Speed', '92 px/s'], ['On Death', 'Splits into 2 Mini-Shards'], ['Shard Hull', '32% of parent max']],
+        pattern: 'Diamond-hull carrier that fractures upon death into two fast pink Mini-Shards, rapidly flooding the arena if ignored.',
+        counter: 'Supernova detonations often obliterate both newly spawned shards in the same blast.'
+      },
+      {
+        name: 'LANCER', role: 'Rail Sniper', debut: 'Breach 04+', boss: false, type: 4, col: cyan, sides: 5, blades: 3, r: 25,
+        stats: [['Hull Scale', '1.25× base'], ['Preferred Range', '~380px standoff'], ['Lock Telegraph', '0.78s laser sightline'], ['Score Value', '220 base pts']],
+        pattern: 'Locks a dashed crimson targeting line onto your ship that flashes white right before firing a 3-bolt rail lance (410–500 px/s).',
+        counter: 'Dash or sidestep the moment the sightline flashes white; snipe back with Seeker Swarm or Rail Pierce.'
+      },
+      {
+        name: 'AEGIS PRISM', role: 'Dyson Warden I', debut: 'Breach 06', boss: true, variant: 0, col: accent, sides: 6, blades: 8, r: 44,
+        stats: [['Base Hull', '1,850+ (+1,650/tier)'], ['Shield', '18% Aegis barrier'], ['Score / Charge', '3,500 pts · +40% Q'], ['Phase 2 (<50%)', '16 spokes · 20% faster']],
+        pattern: 'Rotates 12-spoke solar pinwheels (expanding to 16 faster spokes under 50% HP) and fires aimed 3-shot red bursts every 2nd volley.',
+        counter: 'Orbit smoothly in the same direction as the pinwheel spokes and save Phase Dash i-frames to cross tight seams.'
+      },
+      {
+        name: 'HYDRA FOUNDRY', role: 'Dyson Warden II', debut: 'Breach 12', boss: true, variant: 1, col: violet, sides: 6, blades: 8, r: 44,
+        stats: [['Base Hull', '3,500+ (+1,650/tier)'], ['Shield', '18% Aegis barrier'], ['Score / Charge', '3,500 pts · +40% Q'], ['Fabricator', 'Spawns 2 Darts / 4 volleys']],
+        pattern: 'Sweeps 7-bolt violet fans, triggers 10-way cyan rings every 3rd volley, and spawns pairs of violet Dart minions every 4th volley.',
+        counter: 'Chain Arc, Supernova, and Solar Siphon turn its fabricated minions into free AoE bursts and hull repair.'
+      },
+      {
+        name: 'THE DYSON HEART', role: 'Final Warden', debut: 'Breach 18', boss: true, variant: 2, col: red, sides: 6, blades: 8, r: 44,
+        stats: [['Base Hull', '5,150+ (+1,650/tier)'], ['Shield', '18% Aegis barrier'], ['Score / Charge', '3,500 pts · +40% Q'], ['Phase 2 (<50%)', 'Fast white 3-bolt lances']],
+        pattern: 'Projects counter-rotating 12-way gold and crimson double spirals every 0.92s; below 50% HP accelerates 20% and adds fast white lances.',
+        counter: 'Pop Solar Overdrive (Q) during Phase 2 to vaporize 420px of spirals while unloading +55% hyper-fire DPS.'
+      }
+    ];
+
+    const BREACH_RULES = [
+      { name: 'Crossfire', col: violet, desc: 'Non-boss hostiles weave laterally using flanking thrusters, complicating long-range leads.' },
+      { name: 'Barrage', col: red, desc: 'Enemy weapon cooldowns drop ~30% (1.55s regular salvos, 1.85s Lancer snipers).' },
+      { name: 'Aegis', col: cyan, desc: 'All non-boss hostiles spawn with an extra +38% cyan shield absorbed before hull.' },
+      { name: 'Swarm Surge', col: accent, desc: 'Pack count rises +35% and hostiles spawn 28% faster—prime territory for Supernova & Chain Arc.' }
+    ];
+
     // Gameplay state
     let p, foes, shots, haz, drones, mods, unlockedSyn;
     let wave, remain, spawn, score, choices, combo, chainTime, aim, clock;
     let endless, total, sector, variant, rule;
     let overTimer = 0, bladeFlare = 0;
+
+    // Codex UI state
+    let codexReturnMode = 'title';
+    let codexTab = 0; // 0 Mods, 1 Synergies, 2 Hostiles, 3 Systems
+    let codexModIdx = 0;
+    let codexSynIdx = 0;
+    let codexFoeIdx = 0;
+
+    function openCodex(tab, idx) {
+      if (mode !== 'codex') codexReturnMode = mode;
+      if (tab !== undefined) codexTab = tab;
+      if (idx !== undefined) {
+        if (codexTab === 0) codexModIdx = idx;
+        else if (codexTab === 1) codexSynIdx = idx;
+        else if (codexTab === 2) codexFoeIdx = idx;
+      }
+      change('codex');
+    }
+    function closeCodex() {
+      if (mode === 'codex') change(codexReturnMode || 'title');
+    }
 
     function fleet(n) {
       const tier = floor((n - 1) / 6);
@@ -333,12 +530,13 @@
     function hasSyn(id) { return unlockedSyn.has(id); }
 
     function checkSynergies() {
-      for (const s of SYNERGIES) {
+      SYNERGIES.forEach((s, idx) => {
         if (!unlockedSyn.has(s.id) && mods[s.a] > 0 && mods[s.b] > 0) {
           unlockedSyn.add(s.id);
+          markBit('seen_syns', idx);
           announceSynergy('SYNERGY AWAKENED  //  ' + s.name + '  —  ' + s.desc);
         }
-      }
+      });
     }
 
     function syncDrones() {
@@ -422,6 +620,7 @@
       if (choices[i] === undefined) return;
       const k = choices[i];
       mods[k]++;
+      markBit('seen_mods', k);
       if (k === 7) p.max += 25;
       p.h = min(p.max, p.h + 30);
       p.inv = 1.2;
@@ -528,7 +727,7 @@
       burst(e.x, e.y, e.col, e.boss ? 65 : 22, e.boss ? 360 : 230, e.boss ? 3.5 : 2.5);
       shockwave(e.x, e.y, e.boss ? 210 : e.r * 2.4, e.col, e.boss ? 4 : 2);
       sound(e.boss ? 72 : 128, e.boss ? .55 : .22, 'triangle', e.boss ? .14 : .09, 26);
-      if (e.boss) { shake = 16; hitStop = .08; }
+      if (e.boss) { shake = 16; hitStop = .08; markBit('seen_boss', variant); }
 
       combo = chainTime > 0 ? min(25, combo + 1) : 1;
       chainTime = 2.6;
@@ -983,7 +1182,7 @@
     function draw() {
       c.drawImage(sky, 0, 0);
 
-      if (mode === 'title') {
+      if (mode === 'title' || (mode === 'codex' && codexReturnMode === 'title')) {
         // Dramatic orbiting hero ship & mini slammer escorts beside the Dyson Sun
         const hx = 885, hy = 355 + sin(t * 1.1) * 10;
         drawShip(hx, hy, -.44, 4.6);
@@ -1112,8 +1311,8 @@
       bar(362, 39, 128, 8, overTimer > 0 ? overTimer / 4.6 : p.over / 100, accent);
 
       txt(endless ? 'ENDLESS   /   ' + wave : 'BREACH   ' + String(wave).padStart(2, '0') + ' / 18', 640, 33, 21, white, 'center', 800);
-      tag(combo ? 'CHAIN ×' + combo : '', 812, 33, accent, 'left', 15);
-      tag(score.toLocaleString() + ' PTS', 1088, 33, white, 'right', 18);
+      tag(combo ? 'CHAIN ×' + combo : '', 804, 33, accent, 'left', 15);
+      tag(score.toLocaleString() + ' PTS', 1018, 33, white, 'right', 17);
 
       // Bottom Mod Strip
       box(0, 660, W, 60, '#070c1cf6');
@@ -1145,8 +1344,9 @@
       box(75, 282, 72, 5, accent);
       intro.forEach((s, i) => txt(s, 75, 330 + i * 31, 19, '#dee6f2', 'left', 500));
       btn(75, 462, 242, 58, cta, begin, true);
-      tag('ENTER', 336, 492, mut);
-      tag('M  SOUND     F  FULLSCREEN     ESC  PAUSE', 75, 654);
+      btn(333, 462, 166, 58, 'Codex   [C]', () => openCodex(), false);
+      tag('ENTER TO LAUNCH   ·   C TO BROWSE ARCHIVE', 75, 544, mut, 'left', 13);
+      tag('C  CODEX     M  SOUND     F  FULLSCREEN     ESC  PAUSE', 75, 654);
       tag(record(), 1205, 654, accent, 'right');
     }
 
@@ -1156,11 +1356,482 @@
       box(596, 216, 88, 4, accent);
       txt(head, 640, 276, 42, white, 'center', 850);
       txt(sub, 640, 336, 17, mut, 'center');
-      btn(392, 400, 234, 58, label, fn, true);
-      btn(652, 400, 234, 58, 'Main menu', () => { fx = []; change('title'); });
+      btn(376, 400, 170, 58, label, fn, true);
+      btn(556, 400, 168, 58, 'Codex  [C]', () => openCodex(), false);
+      btn(734, 400, 170, 58, 'Main menu', () => { fx = []; change('title'); });
+    }
+
+    function drawModEmblem(k, x, y, sc = 1) {
+      const col = cards[k][3];
+      glow(x, y, 42 * sc, col + '33');
+      ringPoly(x, y, 30 * sc, 6, t * .38 + k * .2, null, col, max(1.2, 2 * sc));
+      ringPoly(x, y, 16.5 * sc, 3 + (k % 5), -t * .72 + k * .3, col);
+    }
+
+    function drawFoeSpecimen(f, x, y, sc = 1, showTelegraph = false) {
+      const r = f.r * sc;
+      if (showTelegraph && f.type === 4) {
+        const pulse = (t * 1.1) % 1;
+        c.save();
+        c.setLineDash([7, 7]);
+        line(x, y, x + 230, y, pulse > .78 ? white : '#ff4b6ecc', pulse > .78 ? 2.2 : 1.4);
+        c.restore();
+      }
+      local(x, y, sin(t * .7) * .22, () => {
+        glow(0, 0, r * 2.1, f.col + '44');
+        if (f.boss) dot(0, 0, r + 6 * sc, '#4ef2ff18', cyan, max(1.2, 1.8 * sc));
+        ringPoly(0, 0, r, f.sides, 0, '#1c1229', f.col, max(1.3, 2 * sc));
+        for (let i = 0; i < f.blades; i++) {
+          local(0, 0, i * tau / f.blades + t * (f.boss ? .85 : 1.15), () => {
+            poly([r * .42, 0, r * 1.16, -r * .3, r * .98, 0, r * 1.16, r * .3], f.col);
+          });
+        }
+        dot(0, 0, r * .3, white);
+      });
+    }
+
+    function drawSynergyPreview(synId, x, y, w, h) {
+      box(x, y, w, h, '#060b18', 12, '#ffffff1c', 1);
+      c.save();
+      c.beginPath();
+      c.roundRect(x, y, w, h, 12);
+      c.clip();
+
+      // Subtle tactical grid
+      for (let gx = x + 44; gx < x + w; gx += 44) line(gx, y, gx, y + h, '#ffffff07', 1);
+      for (let gy = y + 38; gy < y + h; gy += 38) line(x, gy, x + w, gy, '#ffffff07', 1);
+
+      const cy = y + h * .5;
+      const drawZigzag = (x1, y1, x2, y2, col, seedOff) => {
+        c.beginPath();
+        c.moveTo(x1, y1);
+        const dx = x2 - x1, dy = y2 - y1, len = hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        for (let i = 1; i < 5; i++) {
+          const u = i / 5;
+          const j = sin(t * 28 + i * 3.7 + seedOff) * 9;
+          c.lineTo(x1 + dx * u + nx * j, y1 + dy * u + ny * j);
+        }
+        c.lineTo(x2, y2);
+        paint(null, col, 2.4);
+        paint(null, white, .9);
+      };
+
+      if (synId === 'stormSwarm') {
+        const targets = [{ x: x + 390, y: cy - 26 }, { x: x + 492, y: cy + 24 }, { x: x + 575, y: cy - 18 }];
+        drawShip(x + 120, cy, 0, .92);
+        const u = (t * .9) % 1;
+        const dx = x + 165 + (targets[0].x - (x + 165)) * (u < .65 ? u / .65 : 1 - (u - .65) / .35);
+        const dy = cy + (targets[0].y - cy) * (u < .65 ? u / .65 : 1 - (u - .65) / .35);
+        const ang = u < .65 ? atan2(targets[0].y - cy, targets[0].x - (x + 165)) : atan2(cy - targets[0].y, (x + 165) - targets[0].x);
+        targets.forEach((tg, i) => {
+          ringPoly(tg.x, tg.y, 15, 3 + i, t * .6, '#1c1229', red, 1.8);
+          dot(tg.x, tg.y, 4, white);
+        });
+        local(dx, dy, ang, () => {
+          glow(0, 0, 18, '#4ef2ff77');
+          poly([12, 0, -8, 6.5, -5, 0, -8, -6.5], cyan, white, 1);
+        });
+        // Companion orbiting drone
+        const oa = t * 2.4;
+        local(x + 120 + cos(oa) * 44, cy + sin(oa) * 34, oa + pi / 2, () => {
+          glow(0, 0, 14, '#4ef2ff66');
+          poly([10, 0, -7, 5.5, -4, 0, -7, -5.5], cyan, white, .9);
+        });
+        if (u > .55 && u < .92) {
+          const rad = 10 + ((u - .55) / .37) * 38;
+          dot(targets[0].x, targets[0].y, rad, null, cyan, 1.6);
+          drawZigzag(targets[0].x, targets[0].y, targets[1].x, targets[1].y, cyan, 1);
+          drawZigzag(targets[1].x, targets[1].y, targets[2].x, targets[2].y, cyan, 4);
+        }
+      } else if (synId === 'sunbreaker') {
+        const targets = [x + 280, x + 415, x + 550];
+        drawShip(x + 106, cy, 0, .92);
+        const u = (t * .85) % 1;
+        const bx = x + 132 + u * 490;
+        // Piercing rail trail
+        line(x + 132, cy, bx, cy, '#4ef2ff44', 5);
+        line(bx - 42, cy, bx, cy, cyan, 3.4);
+        glow(bx, cy, 16, cyan + 'aa');
+        dot(bx, cy, 3.2, white);
+        targets.forEach((tx, i) => {
+          const hitAt = (tx - (x + 132)) / 490;
+          const dtHit = u - hitAt;
+          ringPoly(tx, cy, 17, 6, t * .5 + i, '#1c1229', violet, 1.8);
+          dot(tx, cy, 4.5, dtHit > 0 && dtHit < .16 ? accent : white);
+          if (dtHit > 0 && dtHit < .35) {
+            const p0 = dtHit / .35;
+            c.globalAlpha = 1 - p0;
+            glow(tx, cy, 24 + p0 * 38, accent + '66');
+            dot(tx, cy, 12 + p0 * 52, null, accent, 2.2);
+            c.globalAlpha = 1;
+          }
+        });
+      } else if (synId === 'bladeTempest') {
+        const cx = x + w * .5;
+        const u = (t * .7) % 1;
+        const flare = u < .2 ? u / .2 : max(0, 1 - (u - .2) / .65);
+        const orbR = 30 + flare * 36;
+        if (u < .45) {
+          c.globalAlpha = 1 - u / .45;
+          dot(cx, cy, 18 + (u / .45) * 86, null, violet, 2.4);
+          c.globalAlpha = 1;
+        }
+        dot(cx, cy, orbR, null, '#4ef2ff28', 1.2);
+        drawShip(cx, cy, -.12, .9);
+        for (let i = 0; i < 6; i++) {
+          const ba = t * (3.6 + flare * 3.2) + i * tau / 6;
+          const bx = cx + cos(ba) * orbR, by = cy + sin(ba) * orbR;
+          local(bx, by, t * 14, () => {
+            glow(0, 0, 15, '#4ef2ff66');
+            ringPoly(0, 0, 9.5, 4, 0, cyan, white, 1.4);
+          });
+        }
+        // Incoming hostiles & bullets around perimeter
+        for (let i = 0; i < 4; i++) {
+          const a = i * tau / 4 + .4;
+          const ex = cx + cos(a) * 185, ey = cy + sin(a) * 52;
+          ringPoly(ex, ey, 12, 3, a + pi, '#1c1229', red, 1.5);
+        }
+      } else {
+        // seekerArc
+        drawShip(x + 106, cy, 0, .92);
+        const targets = [{ x: x + 410, y: cy - 16 }, { x: x + 510, y: cy + 28 }, { x: x + 566, y: cy - 26 }];
+        targets.forEach((tg, i) => {
+          ringPoly(tg.x, tg.y, 15, 4 + (i % 3), t * .5, '#1c1229', accent, 1.8);
+          dot(tg.x, tg.y, 4, white);
+        });
+        const u = (t * .85) % 1;
+        const mProg = min(1, u / .62);
+        const mx0 = x + 130, my0 = cy;
+        const ctrlX = x + 260, ctrlY = cy - 68;
+        const mx1 = (1 - mProg) ** 2 * mx0 + 2 * (1 - mProg) * mProg * ctrlX + mProg ** 2 * targets[0].x;
+        const my1 = (1 - mProg) ** 2 * my0 + 2 * (1 - mProg) * mProg * ctrlY + mProg ** 2 * targets[0].y;
+        // Curved homing path preview
+        c.beginPath();
+        c.moveTo(mx0, my0);
+        c.quadraticCurveTo(ctrlX, ctrlY, targets[0].x, targets[0].y);
+        paint(null, '#ffb84d28', 1.4);
+        if (u < .64) {
+          glow(mx1, my1, 18, accent + '99');
+          dot(mx1, my1, 4.5, accent, white, 1.2);
+        } else {
+          const p0 = (u - .64) / .36;
+          c.globalAlpha = 1 - p0;
+          dot(targets[0].x, targets[0].y, 10 + p0 * 44, null, cyan, 2);
+          c.globalAlpha = 1;
+          drawZigzag(targets[0].x, targets[0].y, targets[1].x, targets[1].y, cyan, 2);
+          drawZigzag(targets[1].x, targets[1].y, targets[2].x, targets[2].y, cyan, 7);
+        }
+      }
+
+      c.restore();
+      tag('LIVE TELEMETRY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
+    }
+
+    function drawCodex() {
+      const inRun = codexReturnMode !== 'title' && !!p && !!mods;
+      box(0, 0, W, H, '#030612e4');
+      box(56, 38, 1168, 644, '#090f1ffa', 16, '#ffffff28', 1.4);
+
+      // Header bar
+      box(80, 56, 4, 30, accent, 2);
+      txt('CODEX', 96, 64, 22, white, 'left', 850);
+      tag('DYSON ARCHIVE', 96, 84, mut, 'left', 11);
+
+      const tabs = ['Mods  (12)', 'Synergies  (4)', 'Hostiles  (8)', 'Systems'];
+      tabs.forEach((label, i) => {
+        const tx = 266 + i * 158;
+        const active = codexTab === i;
+        const hov = hit(tx, 53, 148, 36, () => { codexTab = i; });
+        box(tx, 53, 148, 36, active ? '#1b2944' : (hov ? '#131d33' : '#0d1528'), 8, active ? accent : (hov ? '#ffffff55' : '#ffffff20'), active ? 1.6 : 1);
+        txt(label, tx + 74, 71, 13, active ? white : (hov ? '#e5eefc' : mut), 'center', active ? 750 : 600);
+      });
+
+      if (inRun) tag('RUN PAUSED', 1054, 71, accent, 'right', 12);
+      btn(1072, 53, 128, 36, 'Close  [ESC]', closeCodex, false);
+      line(56, 104, 1224, 104, '#ffffff16', 1);
+
+      // Content area: x=80..1200 (1120px), y=118..638 (520px)
+      if (codexTab === 0) {
+        // TAB 0: 12 STACKABLE MODS (Master-Detail)
+        const selectedPartners = new Set();
+        SYNERGIES.forEach(s => {
+          if (s.a === codexModIdx) selectedPartners.add(s.b);
+          if (s.b === codexModIdx) selectedPartners.add(s.a);
+        });
+
+        for (let k = 0; k < cards.length; k++) {
+          const colIdx = k % 3, rowIdx = floor(k / 3);
+          const tx = 80 + colIdx * 216, ty = 118 + rowIdx * 133;
+          const a = cards[k], info = MOD_INFO[k], col = a[3];
+          const sel = codexModIdx === k;
+          const isPartner = selectedPartners.has(k);
+          const hov = hit(tx, ty, 204, 121, () => { codexModIdx = k; });
+          const hasSynLink = SYNERGIES.some(s => s.a === k || s.b === k);
+
+          box(tx, ty, 204, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
+          drawModEmblem(k, tx + 34, ty + 48, .55);
+
+          txt(a[0], tx + 64, ty + 36, 14, white, 'left', 750);
+          tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 57, mut, 'left', 11);
+
+          line(tx + 14, ty + 84, tx + 190, ty + 84, '#ffffff12', 1);
+          if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
+          else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 102, '#7d92b4', 'left', 10);
+
+          if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 190, ty + 102, col, 'right', 11);
+          else if (hasBit('seen_mods', k)) tag('DRAFTED', tx + 190, ty + 102, '#6f87aa', 'right', 10);
+        }
+
+        // Right Inspector Panel
+        const k = codexModIdx;
+        const a = cards[k], info = MOD_INFO[k], col = a[3];
+        box(736, 118, 464, 520, '#0c1426', 14, '#ffffff22', 1.2);
+        drawModEmblem(k, 796, 172, .98);
+        txt(a[0], 852, 152, 24, white, 'left', 850);
+        tag(info.role.toUpperCase() + '  ·  ' + (info.endless ? 'SOFT CAP ' + caps[k] + ' (ENDLESS ∞)' : 'MAX STACKS ' + caps[k]), 852, 178, col, 'left', 11);
+        const runStatus = inRun
+          ? (mods[k] > 0 ? 'Equipped in run: ×' + mods[k] : 'Not yet drafted in current run')
+          : (hasBit('seen_mods', k) ? 'Archive status: Drafted in career' : 'Archive status: Undiscovered in career');
+        txt(runStatus, 852, 198, 12, inRun && mods[k] > 0 ? emerald : mut, 'left', 600);
+        line(760, 224, 1176, 224, '#ffffff16', 1);
+
+        wrapTxt(info.detail, 760, 244, 416, 20, 14, '#dce6f7', 500);
+
+        // Clean telemetry rows
+        info.stats.forEach(([lbl, val], i) => {
+          const ry = 316 + i * 31;
+          line(760, ry - 15, 1176, ry - 15, '#ffffff10', 1);
+          tag(lbl, 760, ry, mut, 'left', 12);
+          tag(val, 1176, ry, white, 'right', 12);
+        });
+        line(760, 425, 1176, 425, '#ffffff14', 1);
+
+        // Linked Synergies or Tactical Pairing
+        const linked = SYNERGIES.map((s, idx) => ({ ...s, idx })).filter(s => s.a === k || s.b === k);
+        if (linked.length > 0) {
+          tag('DUO SYNERGIES   ·   CLICK TO INSPECT', 760, 446, accent, 'left', 11);
+          linked.forEach((s, i) => {
+            const sy = 464 + i * 66;
+            const partnerIdx = s.a === k ? s.b : s.a;
+            const sh = hit(760, sy, 416, 56, () => openCodex(1, s.idx));
+            box(760, sy, 416, 56, sh ? '#1a2744' : '#111b31', 10, sh ? s.col : '#ffb84d55', sh ? 1.6 : 1);
+            tag('★ ' + s.name, 776, sy + 19, s.col, 'left', 13);
+            tag('+ ' + cards[partnerIdx][0] + '  ↗', 1160, sy + 19, accent, 'right', 12);
+            txt(s.desc, 776, sy + 39, 12, '#cfdcf2', 'left', 500);
+          });
+          if (linked.length === 1) {
+            tag('TACTICAL NOTE', 760, 542, cyan, 'left', 11);
+            wrapTxt(info.tip, 760, 564, 416, 19, 13, '#b8c8e2', 500);
+          }
+        } else {
+          tag('TACTICAL PAIRING', 760, 448, cyan, 'left', 11);
+          box(760, 466, 416, 146, '#101a2f', 10, '#ffffff16', 1);
+          wrapTxt(info.tip, 778, 492, 380, 21, 14, '#dce6f7', 500);
+          tag('In-game draft card: "' + a[1] + '"', 778, 578, col, 'left', 12);
+          tag(a[2], 778, 597, mut, 'left', 11);
+        }
+      } else if (codexTab === 1) {
+        // TAB 1: 4 DUO-SYNERGY EVOLUTIONS
+        SYNERGIES.forEach((s, i) => {
+          const ty = 118 + i * 133;
+          const sel = codexSynIdx === i;
+          const hov = hit(80, ty, 390, 121, () => { codexSynIdx = i; });
+          const activeNow = inRun && unlockedSyn.has(s.id);
+          const halfReady = inRun && !activeNow && ((mods[s.a] > 0) !== (mods[s.b] > 0));
+
+          box(80, ty, 390, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 12, sel ? s.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
+          const statusTxt = activeNow ? 'ACTIVE IN RUN' : halfReady ? '1/2 READY' : (hasBit('seen_syns', i) ? 'AWAKENED' : 'DUO EVOLUTION');
+          const statusCol = activeNow ? emerald : halfReady ? accent : (hasBit('seen_syns', i) ? '#7b98bf' : mut);
+          tag('0' + (i + 1) + '  ·  ' + statusTxt, 98, ty + 24, statusCol, 'left', 11);
+          txt(s.name, 98, ty + 52, 20, white, 'left', 850);
+          tag(cards[s.a][0] + '  +  ' + cards[s.b][0], 98, ty + 78, s.col, 'left', 12);
+          txt(s.desc, 98, ty + 101, 12, mut, 'left', 500);
+        });
+
+        // Right Blueprint Panel
+        const s = SYNERGIES[codexSynIdx];
+        const info = SYN_INFO[s.id];
+        box(490, 118, 710, 520, '#0c1426', 14, '#ffffff22', 1.2);
+
+        // Interactive Recipe Row
+        const drawRecipeMod = (modIdx, rx) => {
+          const mc = cards[modIdx];
+          const rh = hit(rx, 136, 224, 66, () => openCodex(0, modIdx));
+          const owned = inRun && mods[modIdx] > 0;
+          box(rx, 136, 224, 66, rh ? '#1a2846' : '#111b31', 10, rh ? mc[3] : (owned ? emerald : '#ffffff24'), rh || owned ? 1.6 : 1);
+          drawModEmblem(modIdx, rx + 30, 169, .48);
+          txt(mc[0], rx + 58, 159, 14, white, 'left', 750);
+          tag(owned ? 'OWNED ×' + mods[modIdx] + '  ·  INSPECT ↗' : 'INSPECT MOD  ↗', rx + 58, 180, owned ? emerald : mc[3], 'left', 10);
+        };
+        drawRecipeMod(s.a, 514);
+        txt('+', 756, 169, 22, accent, 'center', 800);
+        drawRecipeMod(s.b, 774);
+        txt('=', 1016, 169, 22, accent, 'center', 800);
+
+        // Synergy Result Emblem
+        glow(1106, 169, 44, s.col + '38');
+        ringPoly(1106, 169, 28, 6, t * .45, null, s.col, 2);
+        ringPoly(1106, 169, 16, 3, -t * .85, s.col, white, 1);
+        tag(s.name, 1106, 208, s.col, 'center', 10);
+
+        // Live Animated Preview
+        drawSynergyPreview(s.id, 514, 222, 662, 152);
+
+        // Detailed text & 2x2 metrics
+        txt(s.name, 514, 396, 21, white, 'left', 850);
+        tag('AUTO-AWAKENS AT LVL 1 OF BOTH MODS', 1176, 396, accent, 'right', 11);
+        wrapTxt(info.detail, 514, 424, 662, 20, 14, '#dce6f7', 500);
+
+        info.stats.forEach(([lbl, val], i) => {
+          const cx = 514 + (i % 2) * 340, cy = 482 + floor(i / 2) * 52;
+          box(cx, cy, 322, 42, '#101a30', 8, '#ffffff14', 1);
+          tag(lbl, cx + 14, cy + 14, mut, 'left', 10);
+          txt(val, cx + 14, cy + 30, 13, white, 'left', 700, true);
+        });
+
+        line(514, 594, 1176, 594, '#ffffff14', 1);
+        txt('Draft screens highlight any card that completes an unlocked Synergy with a ★ SYNERGY badge.', 514, 616, 13, mut, 'left', 500);
+      } else if (codexTab === 2) {
+        // TAB 2: HOSTILES & DYSON WARDENS (5 Fleet + 3 Bosses)
+        tag('CORONA FLEET   (5)', 80, 126, mut, 'left', 11);
+        for (let i = 0; i < 5; i++) {
+          const f = CODEX_FOES[i], ty = 142 + i * 53;
+          const sel = codexFoeIdx === i;
+          const hov = hit(80, ty, 408, 47, () => { codexFoeIdx = i; });
+          box(80, ty, 408, 47, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 9, sel ? f.col : (hov ? '#ffffff44' : '#ffffff18'), sel ? 1.8 : 1);
+          drawFoeSpecimen(f, 108, ty + 23.5, .52);
+          txt(f.name, 138, ty + 17, 14, white, 'left', 750);
+          txt(f.role, 138, ty + 34, 11, mut, 'left', 500);
+          tag(f.debut, 472, ty + 24, f.col, 'right', 11);
+        }
+
+        tag('DYSON WARDENS   (3 BOSSES)', 80, 426, accent, 'left', 11);
+        for (let i = 5; i < 8; i++) {
+          const f = CODEX_FOES[i], ty = 442 + (i - 5) * 66;
+          const sel = codexFoeIdx === i;
+          const hov = hit(80, ty, 408, 58, () => { codexFoeIdx = i; });
+          const slain = hasBit('seen_boss', f.variant);
+          box(80, ty, 408, 58, sel ? '#1d243d' : (hov ? '#151c33' : '#0e1427'), 10, sel ? f.col : (hov ? '#ffffff44' : '#ffb84d35'), sel ? 2 : 1.1);
+          drawFoeSpecimen(f, 112, ty + 29, .4);
+          txt(f.name, 148, ty + 21, 15, white, 'left', 800);
+          txt(f.role + (slain ? '  ·  Defeated' : ''), 148, ty + 41, 11, slain ? emerald : mut, 'left', 600);
+          tag(f.debut, 472, ty + 29, f.col, 'right', 12);
+        }
+
+        // Right Tactical Dossier
+        const f = CODEX_FOES[codexFoeIdx];
+        box(510, 118, 690, 520, '#0c1426', 14, '#ffffff22', 1.2);
+
+        // Live Specimen Stage
+        box(534, 138, 642, 156, '#060b18', 12, '#ffffff18', 1);
+        line(636, 152, 636, 280, '#ffffff0c', 1);
+        line(558, 216, 714, 216, '#ffffff0c', 1);
+        dot(636, 216, 54, null, '#ffffff0e', 1);
+        drawFoeSpecimen(f, 636, 216, f.boss ? 1.05 : 1.35, true);
+
+        txt(f.name, 738, 178, 28, white, 'left', 850);
+        tag(f.role.toUpperCase() + '   ·   DEBUT: ' + f.debut.toUpperCase(), 738, 208, f.col, 'left', 12);
+        const encTxt = f.boss
+          ? (hasBit('seen_boss', f.variant) ? 'Warden Encounter  ·  Defeated in career' : 'Warden Encounter  ·  Every 6th Breach')
+          : 'Corona Fleet Unit  ·  Standard Wave Roster';
+        txt(encTxt, 738, 234, 13, f.boss && hasBit('seen_boss', f.variant) ? emerald : mut, 'left', 600);
+        if (f.boss) tag('SHIELDED TARGET  ·  2 COMBAT PHASES', 738, 260, cyan, 'left', 11);
+        else tag('THREAT CLASS: ' + (f.type === 4 ? 'HIGH-PRIORITY SNIPER' : f.type === 2 ? 'HEAVY ARMOR' : f.type === 3 ? 'SWARM SPLITTER' : 'FRONT-LINE'), 738, 260, mut, 'left', 11);
+
+        // Combat Stats 2x2 Grid
+        f.stats.forEach(([lbl, val], i) => {
+          const cx = 534 + (i % 2) * 329, cy = 310 + floor(i / 2) * 50;
+          box(cx, cy, 313, 42, '#101a30', 8, '#ffffff14', 1);
+          tag(lbl, cx + 14, cy + 14, mut, 'left', 10);
+          txt(val, cx + 14, cy + 30, 13, white, 'left', 700, true);
+        });
+
+        line(534, 422, 1176, 422, '#ffffff14', 1);
+        tag('ATTACK PATTERN', 534, 444, f.col, 'left', 11);
+        wrapTxt(f.pattern, 534, 468, 642, 21, 14, '#dce6f7', 500);
+
+        line(534, 528, 1176, 528, '#ffffff14', 1);
+        tag('COUNTER-TACTICS', 534, 548, emerald, 'left', 11);
+        wrapTxt(f.counter, 534, 572, 642, 21, 14, '#cfe6dc', 500);
+      } else {
+        // TAB 3: SYSTEMS & FIELD GUIDE
+        // Left Column: Controls & Ship Systems
+        box(80, 118, 548, 520, '#0c1426', 14, '#ffffff22', 1.2);
+        tag('FLIGHT & COMBAT CONTROLS', 104, 144, cyan, 'left', 12);
+
+        const ctrls = [
+          ['WASD', 'Fly interceptor'], ['LMB / J', 'Fire primary cannon'],
+          ['SPACE / RMB', 'Phase Dash (i-frames)'], ['Q', 'Solar Overdrive (100%)'],
+          ['1 / 2 / 3', 'Pick draft mod'], ['C', 'Open / close Codex'],
+          ['ESC / P', 'Pause / resume'], ['M / F', 'Sound / Fullscreen']
+        ];
+        ctrls.forEach(([key, desc], i) => {
+          const cx = 104 + (i % 2) * 256, cy = 172 + floor(i / 2) * 30;
+          tag(key, cx, cy, accent, 'left', 12);
+          txt(desc, cx + 98, cy, 13, '#dce6f7', 'left', 500);
+        });
+
+        line(104, 298, 604, 298, '#ffffff16', 1);
+        tag('CORE INTERCEPTOR & OVERDRIVE SPECS', 104, 320, accent, 'left', 12);
+
+        const specs = [
+          ['Base Hull & Cannon', '110 Max Hull · 19 base bolt dmg · 6.9 shots/s · 296 px/s flight · 0.75s post-hit shield.', white],
+          ['Phase Dash', '980 px/s burst granting 0.36s invulnerability frames on a 1.65s base cooldown (reduced by Blink Nova).', cyan],
+          ['Solar Overdrive (Q)', 'Charges on kills (+4.2% hostile, +40% Warden). Grants 4.6s Hyper-Fire (+55% rate, +25% bolt dmg, +35% drone dmg), clears enemy shots in 420px, and crits foes in 380px.', accent],
+          ['Chain Score Multiplier', 'Slaying hostiles within 2.6s stacks Chain up to ×25 (+10% score per stack, max 3.5× points).', emerald]
+        ];
+        let sy = 346;
+        specs.forEach(([head, body, col]) => {
+          txt(head, 104, sy, 13, col, 'left', 750);
+          sy = wrapTxt(body, 104, sy + 18, 500, 18, 12.5, '#cbd8ee', 500) + 10;
+        });
+
+        // Right Column: Breach Modifiers & Progression
+        box(652, 118, 548, 520, '#0c1426', 14, '#ffffff22', 1.2);
+        tag('BREACH MODIFIERS   (ACTIVE BREACH 04+)', 676, 142, accent, 'left', 12);
+
+        let ry = 166;
+        BREACH_RULES.forEach(br => {
+          txt(br.name, 676, ry, 13.5, br.col, 'left', 750);
+          ry = wrapTxt(br.desc, 676, ry + 17, 500, 16.5, 12.5, '#cbd8ee', 500) + 6;
+        });
+
+        line(676, 398, 1176, 398, '#ffffff16', 1);
+        tag('CAMPAIGN & ENDLESS ESCALATION', 676, 418, violet, 'left', 12);
+
+        let ey = 442;
+        ey = wrapTxt('Campaign spans 18 Breaches with Dyson Wardens guarding Breaches 06, 12, and 18. Every wave clear restores +30 Hull on draft and grants 1.2s arrival invulnerability.', 676, ey, 500, 18, 12.5, '#dce6f7', 500) + 8;
+        wrapTxt('Endless Mode (Breach 19+) keeps your entire build. Hostiles gain +5% HP and +2.5% damage per endless breach, while Rail Pierce, Supernova, and Overclock stack past their soft caps infinitely.', 676, ey, 500, 18, 12.5, '#cbd8ee', 500);
+
+        // Live Run or Career Summary Box
+        box(676, 568, 500, 52, '#101a30', 10, '#ffffff18', 1);
+        if (inRun) {
+          const totalStacks = mods.reduce((a, b) => a + b, 0);
+          tag('CURRENT RUN TELEMETRY', 692, 583, cyan, 'left', 10);
+          tag((endless ? 'ENDLESS ' : 'BREACH ') + String(wave).padStart(2, '0') + '  ·  ' + score.toLocaleString() + ' PTS  ·  ' + totalStacks + ' MODS  ·  ' + unlockedSyn.size + ' SYNERGIES', 692, 603, white, 'left', 12);
+        } else {
+          tag('PILOT CAREER RECORD', 692, 583, accent, 'left', 10);
+          tag(record(), 692, 603, white, 'left', 12);
+        }
+      }
+
+      // Footer bar
+      line(56, 648, 1224, 648, '#ffffff14', 1);
+      const seenM = countBits(read('seen_mods'));
+      const seenS = countBits(read('seen_syns'));
+      const seenB = countBits(read('seen_boss'));
+      tag('CAREER ARCHIVE   ·   MODS ' + seenM + '/12   ·   SYNERGIES ' + seenS + '/4   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 11);
+      tag('1–4 TABS   ·   ARROWS NAVIGATE   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 11);
     }
 
     function overlay() {
+      if (mode === 'codex') {
+        drawCodex();
+        return;
+      }
+
       if (mode === 'won') {
         box(0, 0, W, H, '#030614df');
         glow(640, 290, 360, '#ff9d2e55');
@@ -1208,6 +1879,8 @@
           tag('UNLOCKS: ' + synMatch.name, x + 168, 529, accent, 'center', 12);
         }
       });
+
+      tag('PRESS  C  TO CHECK MOD SCALING & SYNERGIES IN CODEX', 640, 602, mut, 'center', 13);
     }
 
     // Input handlers
@@ -1245,7 +1918,24 @@
       else if (e.code === 'KeyF') {
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen?.().catch(() => {});
-      } else if (e.code === 'Escape' || e.code === 'KeyP') pause();
+      } else if (mode === 'codex') {
+        if (e.code === 'Escape' || e.code === 'KeyC') closeCodex();
+        else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+          codexTab = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+        } else if (codexTab === 0) {
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') codexModIdx = (codexModIdx + 1) % cards.length;
+          else if (e.code === 'ArrowLeft' || e.code === 'KeyA') codexModIdx = (codexModIdx + cards.length - 1) % cards.length;
+          else if (e.code === 'ArrowDown' || e.code === 'KeyS') codexModIdx = (codexModIdx + 3) % cards.length;
+          else if (e.code === 'ArrowUp' || e.code === 'KeyW') codexModIdx = (codexModIdx + cards.length - 3) % cards.length;
+        } else if (codexTab === 1) {
+          if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexSynIdx = (codexSynIdx + 1) % SYNERGIES.length;
+          else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexSynIdx = (codexSynIdx + SYNERGIES.length - 1) % SYNERGIES.length;
+        } else if (codexTab === 2) {
+          if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexFoeIdx = (codexFoeIdx + 1) % CODEX_FOES.length;
+          else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexFoeIdx = (codexFoeIdx + CODEX_FOES.length - 1) % CODEX_FOES.length;
+        }
+      } else if (e.code === 'KeyC') openCodex();
+      else if (e.code === 'Escape' || e.code === 'KeyP') pause();
       else if (mode === 'title' && e.code === 'Enter') begin();
       else if (mode === 'draft') {
         const idx = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
@@ -1290,8 +1980,13 @@
         txt(synNotice, 640, 162, 14, white, 'center', 750, true);
       }
 
-      if (mode !== 'pause') btn(1166, 16, 92, 34, muted ? 'Muted' : 'Sound', () => { muted = !muted; });
-      if (mode === 'play') btn(1118, 16, 40, 34, 'Ⅱ', pause);
+      if (mode !== 'pause' && mode !== 'codex') btn(1166, 16, 92, 34, muted ? 'Muted' : 'Sound', () => { muted = !muted; });
+      if (mode === 'play') {
+        btn(1034, 16, 76, 34, 'Codex', () => openCodex());
+        btn(1118, 16, 40, 34, 'Ⅱ', pause);
+      } else if (mode === 'draft' || mode === 'won') {
+        btn(1056, 16, 102, 34, 'Codex  [C]', () => openCodex());
+      }
 
       cv.style.cursor = buttons.some(b => over(b.x, b.y, b.w, b.h)) ? 'pointer' : mode === 'play' ? 'crosshair' : 'default';
       requestAnimationFrame(frame);
