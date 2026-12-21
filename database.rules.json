@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "helios_rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z0-9]{4}$/)",
+        ".write": "$code.matches(/^[A-Z0-9]{4}$/) && (!newData.exists() || newData.child('meta').exists() || data.child('meta').exists())",
+        "meta": {
+          ".validate": "newData.hasChildren(['created', 'host']) && newData.child('host').isString() && newData.child('host').val().length <= 20"
+        }
+      }
+    }
+  }
+}

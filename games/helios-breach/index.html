@@ -26,6 +26,8 @@
 </head>
 <body>
   <canvas width="1280" height="720" tabindex="0" aria-label="Helios Breach"></canvas>
+  <script src="coop-engine.js?v=2"></script>
+  <script src="coop-firebase.js?v=2"></script>
   <script>
   'use strict';
   (() => {
@@ -868,22 +870,36 @@
       change('title');
     }
 
-    function coopConnect(onOpen) {
-      if (window.location.protocol === 'file:') {
-        coop.status = 'error';
-        coop.error = 'Online Co-op requires the Node.js WebSocket server (run "node serve.js").';
-        return;
-      }
+    function shouldPreferFirebaseCoop() {
+      const h = window.location.hostname || '';
+      if (window.location.protocol === 'file:') return true;
+      if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return false;
+      return Boolean(window.HeliosFirebaseCoop);
+    }
+
+    function coopConnect(onOpen, forceFirebase = false) {
       coopCloseSocket(false);
       coop.status = 'connecting';
       coop.error = '';
+
+      const useFirebase = forceFirebase || shouldPreferFirebaseCoop();
       let ws;
-      try {
-        ws = new WebSocket(coopWsUrl());
-      } catch {
-        coop.status = 'error';
-        coop.error = 'Online Co-op server unreachable (static host detected).';
-        return;
+      if (useFirebase) {
+        if (!window.HeliosFirebaseCoop || !window.HeliosCoopEngine) {
+          coop.status = 'error';
+          coop.error = 'Firebase Co-op modules failed to load.';
+          return;
+        }
+        ws = window.HeliosFirebaseCoop.createSocket();
+      } else {
+        try {
+          ws = new WebSocket(coopWsUrl());
+        } catch {
+          if (window.HeliosFirebaseCoop) return coopConnect(onOpen, true);
+          coop.status = 'error';
+          coop.error = 'Online Co-op server unreachable.';
+          return;
+        }
       }
       coop.ws = ws;
       let opened = false;
@@ -926,21 +942,29 @@
         }
       };
       ws.onerror = () => {
+        if (!opened && !useFirebase && window.HeliosFirebaseCoop) {
+          coopConnect(onOpen, true);
+          return;
+        }
         if (!opened) {
           coop.status = 'error';
-          coop.error = 'Online Co-op server unavailable on this host.';
+          coop.error = 'Online Co-op server unavailable.';
         }
       };
       ws.onclose = () => {
         if (coop.ws !== ws) return;
         coop.ws = null;
+        if (!opened && !useFirebase && window.HeliosFirebaseCoop) {
+          coopConnect(onOpen, true);
+          return;
+        }
         if (coop.wantRecon && coop.code && coop.token) {
           coop.status = 'connecting';
           coop.reconTimer = 1.6;
           coop.error = 'Connection lost — reconnecting...';
         } else if (!opened) {
           coop.status = 'error';
-          coop.error = 'Online Co-op server unavailable (requires Node.js WebSocket server).';
+          coop.error = 'Online Co-op server unavailable.';
         } else {
           coop.status = 'idle';
         }

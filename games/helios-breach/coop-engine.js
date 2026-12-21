@@ -1,8 +1,9 @@
 'use strict';
 
-// Server-authoritative 2-Player Online Co-op Engine for Helios Breach.
-// Runs in Node.js (attached to serve.js WebSocket server) at 30Hz physics,
+// Server/Host-authoritative 2-Player Online Co-op Engine for Helios Breach.
+// Runs in Node.js (serve.js) OR directly in the Host browser (Firebase P2P/RTDB) at 30Hz physics,
 // broadcasting compact 20Hz snapshots + immediate VFX/SFX events to connected pilots.
+(function (root) {
 
 const { sin, cos, abs, hypot, atan2, min, max, floor, round, random } = Math;
 const pi = Math.PI;
@@ -1772,4 +1773,11 @@ class CoopRoom {
   }
 }
 
-module.exports = { CoopRoom, WEAPONS, SHIPS, SYNERGIES, CAPS };
+const exported = { CoopRoom, WEAPONS, SHIPS, SYNERGIES, CAPS };
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = exported;
+}
+if (root) {
+  root.HeliosCoopEngine = exported;
+}
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
