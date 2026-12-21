@@ -1205,6 +1205,41 @@
       }
     };
 
+    const CAPSTONE_INFO = {
+      capSplit: {
+        detail: 'Every 3rd primary volley unleashes 2 heavy golden solar bolts flanking your aim line, dealing +30% bonus damage with faster velocity and +1 innate pierce.',
+        stats: [['Trigger Cadence', 'Every 3rd primary volley'], ['Heavy Bolts', '+2 solar bolts (±0.16 rad)'], ['Bolt Specs', '+30% dmg · 940 px/s · +1 pierce'], ['Best Pairing', 'Overclock + Rail Pierce']]
+      },
+      capPierce: {
+        detail: 'Supercharges all outgoing weapon, beam, drone, and blast damage against shielded hostiles, Elite Aegis barriers, and Dyson Warden bosses by +45%.',
+        stats: [['Bonus Damage', '+45% multiplicative multiplier'], ['Target Classes', 'Shielded foes, Aegis elites & bosses'], ['Applies To', 'All primary, beam & construct hits'], ['Best Pairing', 'Raildriver + Execution Core']]
+      },
+      capArc: {
+        detail: 'Overcharges Chain Arc lightning with +35% higher scaling, +1 extra arc bounce per trigger, and an electric shockwave burst around the initial impact.',
+        stats: [['Arc Scaling', '58% + 14%/stack (+35% boost)'], ['Extra Bounce', '+1 additional chain jump'], ['Shock Burst', 'Electric shockwave on arc proc'], ['Best Pairing', 'Arc Whip + Storm Swarm']]
+      },
+      capRate: {
+        detail: 'Pushes critical hits further with +25% bonus crit multiplier while passively accelerating Phase Dash cooldown recovery and trickling Solar Overdrive energy.',
+        stats: [['Crit Damage', '+25% bonus crit multiplier'], ['Dash Recovery', '+22% faster Phase Dash cycling'], ['Overdrive Trickle', '+1.4%/s passive Q recharge'], ['Best Pairing', 'Crit Matrix + Blink Nova']]
+      },
+      capCrit: {
+        detail: 'Upgrades base Critical Strikes from 2.2× to a lethal 2.95× emerald burst (3.20× with Hyper Cycler) and refunds +2.5% Solar Overdrive charge on every crit.',
+        stats: [['Crit Multiplier', '2.95× dmg (3.20× w/ Hyper Cycler)'], ['Overdrive Refund', '+2.5% Q charge per crit hit'], ['Crit Telemetry', 'Emerald bursts & crit popouts'], ['Best Pairing', 'Split Volley + Overdrive Core']]
+      },
+      capRic: {
+        detail: 'Doubles ricochet damage scaling from +15% to +30% multiplicative per bounce while accelerating rebounding shots +20% faster each hit (up to 1,450 px/s).',
+        stats: [['Bounce Damage', '+30% multiplicative per bounce'], ['Bounce Speed', '+20% velocity/bounce (1,450 cap)'], ['Lifespan Gain', '+0.35s flight time per bounce'], ['Best Pairing', 'Vortex Disc + Prism Shatter']]
+      },
+      capShield: {
+        detail: 'Accelerates energy shield regeneration by +50% and channels active barrier power into your armaments for +18% global damage while shielded.',
+        stats: [['Shield Regen', '1.5× faster shield recharge rate'], ['Shielded Power', '+18% all damage while shielded'], ['Applies To', 'All weapons, abilities & constructs'], ['Best Pairing', 'Aegis Prism + Solar Fortress']]
+      },
+      capOver: {
+        detail: 'Boosts Solar Overdrive weapon damage from +25% to +55% (+30% extra) and doubles pulse-nova cadence to every 0.6s with wider 290px, ×1.55 stronger blasts.',
+        stats: [['Overdrive Dmg', '+55% weapon dmg (+30% bonus)'], ['Nova Cadence', 'Every 0.6s (2× faster pulses)'], ['Nova Blast', '290px radius · ×1.55 blast dmg'], ['Best Pairing', 'Execution Protocol + Solar Siphon']]
+      }
+    };
+
     const CODEX_FOES = [
       {
         name: 'DART', role: 'Interceptor', debut: 'Breach 01+', boss: false, type: 0, col: red, r: 20,
@@ -1661,6 +1696,7 @@
         unlockedSyn = new Set(me.syn || []);
         unlockedCaps = new Set(me.caps || []);
         SYNERGIES.forEach((sy, idx) => { if (unlockedSyn.has(sy.id)) markBit('seen_syns', idx); });
+        CAPSTONES.forEach((cp, idx) => { if (unlockedCaps.has(cp.id)) markBit('seen_caps', idx); });
         if (typeof me.dmg === 'number') {
           const deltaDmg = max(0, me.dmg - prevCoopDmg);
           if (deltaDmg > 0) recordDps(deltaDmg);
@@ -1885,15 +1921,16 @@
       for (const tr of trails) tr.l = max(0, tr.l - dt);
     }
 
-    // Codex UI state (5 Tabs: 0 Mods, 1 Synergies, 2 Gear, 3 Hostiles, 4 Systems)
+    // Codex UI state (6 Tabs: 0 Mods, 1 Synergies, 2 Capstones, 3 Gear, 4 Hostiles, 5 Systems)
     let codexReturnMode = 'title';
     let codexTab = 0;
     let codexModIdx = 0;
     let codexSynIdx = 0;
+    let codexCapIdx = 0;
     let codexGearIdx = 0; // 0..(WEAPONS.length-2) Weapons, next (SHIPS.length-1) Ships
     let codexFoeIdx = 0;
-    const codexScroll = [0, 0, 0, 0, 0];
-    const codexScrollTarget = [0, 0, 0, 0, 0];
+    const codexScroll = [0, 0, 0, 0, 0, 0];
+    const codexScrollTarget = [0, 0, 0, 0, 0, 0];
     let codexScrollZones = [];
     let codexDrag = null;
 
@@ -1904,8 +1941,9 @@
       const shipStart = 26 + wepCount * 60 + 26;
       if (tab === 0) return max(0, (Math.ceil(cards.length / 3) - 1) * 131 + 121 - viewH);
       if (tab === 1) return max(0, (SYNERGIES.length - 1) * 114 + 104 - viewH);
-      if (tab === 2) return max(0, shipStart + (shipCount - 1) * 60 + 52 - viewH);
-      if (tab === 3) return max(0, 640 + max(0, CODEX_FOES.length - 11) * 68 + 60 - viewH);
+      if (tab === 2) return max(0, (CAPSTONES.length - 1) * 114 + 104 - viewH);
+      if (tab === 3) return max(0, shipStart + (shipCount - 1) * 60 + 52 - viewH);
+      if (tab === 4) return max(0, 640 + max(0, CODEX_FOES.length - 11) * 68 + 60 - viewH);
       return 0;
     }
 
@@ -1918,12 +1956,12 @@
       if (tab === 0) {
         const row = floor(idx / 3);
         top = row * 131; bottom = top + 121;
-      } else if (tab === 1) {
+      } else if (tab === 1 || tab === 2) {
         top = idx * 114; bottom = top + 104;
-      } else if (tab === 2) {
+      } else if (tab === 3) {
         top = idx < wepCount ? 26 + idx * 60 : shipStart + (idx - wepCount) * 60;
         bottom = top + 52;
-      } else if (tab === 3) {
+      } else if (tab === 4) {
         top = idx < 10 ? 26 + idx * 58 : 640 + (idx - 10) * 68;
         bottom = top + (idx < 10 ? 50 : 60);
       } else return;
@@ -1937,8 +1975,9 @@
       if (idx !== undefined) {
         if (codexTab === 0) codexModIdx = idx;
         else if (codexTab === 1) codexSynIdx = idx;
-        else if (codexTab === 2) codexGearIdx = idx;
-        else if (codexTab === 3) codexFoeIdx = idx;
+        else if (codexTab === 2) codexCapIdx = idx;
+        else if (codexTab === 3) codexGearIdx = idx;
+        else if (codexTab === 4) codexFoeIdx = idx;
         ensureCodexVisible(codexTab, idx);
       }
       codexDrag = null;
@@ -2020,9 +2059,10 @@
           announceSynergy('SYNERGY AWAKENED  //  ' + s.name + '  —  ' + s.desc);
         }
       });
-      CAPSTONES.forEach(cp => {
+      CAPSTONES.forEach((cp, idx) => {
         if (!unlockedCaps.has(cp.id) && mods[cp.mod] >= cp.lvl) {
           unlockedCaps.add(cp.id);
+          markBit('seen_caps', idx);
           announceSynergy('CAPSTONE MASTERY  //  ' + cp.name + '  —  ' + cp.desc);
         }
       });
@@ -2837,7 +2877,7 @@
         const rateOverflow = rawFire < 0.036 ? Math.pow(0.036 / rawFire, 0.72) : 1;
         p.volleyNum++;
         const spread = mods[0];
-        const dmgMult = (overTimer > 0 ? 1.25 : 1) * sh.dmgMult * rateOverflow;
+        const dmgMult = (overTimer > 0 ? (mods[21] >= 4 ? 1.55 : 1.25) : 1) * sh.dmgMult * rateOverflow;
         const extraB = sh.extraBarrel;
 
         if (wp.id === 'beam') {
@@ -5506,6 +5546,194 @@
       tag('LIVE TELEMETRY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
     }
 
+    function drawCapstonePreview(capId, x, y, w, h) {
+      box(x, y, w, h, '#060b18', 12, '#ffffff1c', 1);
+      c.save();
+      c.beginPath();
+      c.roundRect(x, y, w, h, 12);
+      c.clip();
+
+      for (let gx = x + 44; gx < x + w; gx += 44) line(gx, y, gx, y + h, '#ffffff07', 1);
+      for (let gy = y + 38; gy < y + h; gy += 38) line(x, gy, x + w, gy, '#ffffff07', 1);
+
+      const cy = y + h * .5;
+      const drawZigzag = (x1, y1, x2, y2, col, seedOff) => {
+        c.beginPath();
+        c.moveTo(x1, y1);
+        const dx = x2 - x1, dy = y2 - y1, len = hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        for (let i = 1; i < 5; i++) {
+          const u = i / 5;
+          const j = sin(t * 28 + i * 3.7 + seedOff) * 9;
+          c.lineTo(x1 + dx * u + nx * j, y1 + dy * u + ny * j);
+        }
+        c.lineTo(x2, y2);
+        paint(null, col, 2.4);
+        paint(null, white, .9);
+      };
+
+      if (capId === 'capSplit') {
+        drawShip(x + 106, cy, 0, .92);
+        const u = (t * .95) % 1;
+        const volley = floor(t * .95) % 3;
+        const bx = x + 136 + u * 470;
+        [-.18, -.09, 0, .09, .18].forEach(ang => {
+          const tx = x + 136 + cos(ang) * (u * 460), ty = cy + sin(ang) * (u * 460);
+          line(tx - cos(ang) * 20, ty - sin(ang) * 20, tx, ty, cyan, 2.2);
+          dot(tx, ty, 2.8, white);
+        });
+        if (volley === 2) {
+          [-.16, .16].forEach(ang => {
+            const hx = x + 136 + cos(ang) * (u * 500), hy = cy + sin(ang) * (u * 500);
+            glow(hx, hy, 22, accent + '99');
+            line(hx - cos(ang) * 34, hy - sin(ang) * 34, hx, hy, accent, 5.2);
+            dot(hx, hy, 5.5, accent, white, 1.4);
+          });
+          tag('3RD VOLLEY  ·  +2 HEAVY BOLTS (+30%)', x + w - 16, y + 18, accent, 'right', 10);
+        } else {
+          tag('VOLLEY ' + (volley + 1) + ' / 3', x + w - 16, y + 18, mut, 'right', 10);
+        }
+        dot(x + 540, cy, 16, '#1c1229', red, 1.8);
+        if (bx > x + 520) dot(x + 540, cy, 14 + (bx - (x + 520)) * .5, null, accent, 1.8);
+      } else if (capId === 'capPierce') {
+        drawShip(x + 106, cy, 0, .92);
+        const bx = x + 485;
+        const u = (t * .9) % 1;
+        const sx = x + 136 + u * 450;
+        glow(bx, cy, 48, cyan + '26');
+        dot(bx, cy, 38, '#4ef2ff14', cyan, 2.2);
+        ringPoly(bx, cy, 26, 6, t * .45, '#17152e', accent, 2);
+        dot(bx, cy, 7, accent);
+        line(x + 136, cy, min(sx, x + 585), cy, '#4ef2ff44', 5);
+        line(sx - 44, cy, sx, cy, cyan, 3.6);
+        dot(sx, cy, 3.8, white);
+        if (sx >= bx - 36) {
+          const p0 = clamp((sx - (bx - 36)) / 140);
+          c.globalAlpha = 1 - p0;
+          dot(bx, cy, 36 + p0 * 32, null, cyan, 2.8);
+          tag('+45% SHIELD & WARDEN DMG', bx, cy - 48, cyan, 'center', 10.5);
+          c.globalAlpha = 1;
+        }
+      } else if (capId === 'capArc') {
+        drawShip(x + 96, cy, 0, .9);
+        const nodes = [{ x: x + 286, y: cy }, { x: x + 394, y: cy - 36 }, { x: x + 494, y: cy + 24 }, { x: x + 584, y: cy - 18 }];
+        const u = (t * .9) % 1;
+        const hitX = x + 124 + min(1, u / .35) * 162;
+        if (u < .38) {
+          line(hitX - 24, cy, hitX, cy, cyan, 3);
+          dot(hitX, cy, 3.5, white);
+        }
+        nodes.forEach((n, i) => {
+          ringPoly(n.x, n.y, 14, 4 + (i % 2), t * .6 + i, '#102235', i === 0 ? '#5cf2ff' : red, 1.7);
+          dot(n.x, n.y, 3.5, u > .32 ? '#5cf2ff' : white);
+        });
+        if (u >= .32) {
+          const p0 = (u - .32) / .68;
+          c.globalAlpha = 1 - p0 * .7;
+          dot(nodes[0].x, nodes[0].y, 14 + p0 * 44, null, '#5cf2ff', 2.4);
+          drawZigzag(nodes[0].x, nodes[0].y, nodes[1].x, nodes[1].y, '#5cf2ff', 1);
+          drawZigzag(nodes[1].x, nodes[1].y, nodes[2].x, nodes[2].y, '#5cf2ff', 4);
+          drawZigzag(nodes[2].x, nodes[2].y, nodes[3].x, nodes[3].y, '#5cf2ff', 8);
+          c.globalAlpha = 1;
+        }
+        tag('+35% ARC DMG  ·  +1 JUMP  ·  SHOCK BURST', x + w - 16, y + 18, '#5cf2ff', 'right', 10);
+      } else if (capId === 'capRate') {
+        const u = (t * .95) % 1;
+        const shipX = x + 135 + sin(t * 2.2) * 32;
+        c.save();
+        c.setLineDash([5, 5]);
+        line(shipX - 55, cy, shipX, cy, violet + '88', 2);
+        c.restore();
+        drawShip(shipX, cy, 0, .92);
+        for (let i = 0; i < 4; i++) {
+          const pu = (u + i * .25) % 1;
+          const bx = shipX + 24 + pu * 360;
+          line(bx - 22, cy, bx, cy, accent, 2.8);
+          dot(bx, cy, 3, white);
+        }
+        const tx = x + 528;
+        ringPoly(tx, cy, 18, 5, t * .6, '#1c1229', red, 1.8);
+        if (u > .4 && u < .85) {
+          dot(tx, cy, 14 + ((u - .4) / .45) * 28, null, accent, 2);
+          tag('CRIT +25%', tx, cy - 30, accent, 'center', 10.5);
+        }
+        // Passive Q & Dash meters
+        box(x + 24, y + 16, 178, 12, '#0d172c', 6, '#ffffff22', 1);
+        box(x + 24, y + 16, 178 * ((t * .25) % 1), 12, accent, 6);
+        tag('PASSIVE Q +1.4%/s · DASH +22%', x + 214, y + 22, accent, 'left', 10);
+      } else if (capId === 'capCrit') {
+        drawShip(x + 106, cy, 0, .92);
+        const tx = x + 468;
+        const u = (t * .92) % 1;
+        const bx = x + 136 + min(1, u / .52) * 332;
+        if (u < .55) {
+          line(bx - 30, cy, bx, cy, emerald, 3.2);
+          dot(bx, cy, 3.8, white);
+        }
+        ringPoly(tx, cy, 19, 6, t * .5, '#112520', emerald, 1.9);
+        if (u >= .5) {
+          const p0 = (u - .5) / .5;
+          c.globalAlpha = 1 - p0;
+          glow(tx, cy, 24 + p0 * 44, emerald + '88');
+          dot(tx, cy, 14 + p0 * 44, null, emerald, 2.6);
+          tag('CRIT ×2.95!', tx, cy - 34, emerald, 'center', 12);
+          tag('+2.5% OVERDRIVE', x + 260, cy - 26 - p0 * 14, accent, 'center', 10.5);
+          c.globalAlpha = 1;
+        }
+      } else if (capId === 'capRic') {
+        drawShip(x + 88, cy + 28, -.42, .88);
+        const pts = [{ x: x + 114, y: cy + 16 }, { x: x + 268, y: y + 18 }, { x: x + 432, y: y + h - 18 }, { x: x + 586, y: cy - 10 }];
+        c.save();
+        c.setLineDash([6, 6]);
+        for (let i = 0; i < pts.length - 1; i++) line(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, '#4ef2ff44', 1.6);
+        c.restore();
+        const u = (t * .85) % 1;
+        const seg = min(2, floor(u * 3));
+        const su = (u * 3) - seg;
+        const p1 = pts[seg], p2 = pts[seg + 1];
+        const px = p1.x + (p2.x - p1.x) * su, py = p1.y + (p2.y - p1.y) * su;
+        const rad = 3.5 + seg * 1.6;
+        glow(px, py, 16 + seg * 8, cyan + 'aa');
+        dot(px, py, rad, cyan, white, 1.2);
+        tag('+30% DMG · +20% SPD / BOUNCE', x + w - 16, y + 18, cyan, 'right', 10);
+        tag('×' + (1.3 ** (seg + 1)).toFixed(2), px, py - 18, white, 'center', 10.5);
+      } else if (capId === 'capShield') {
+        const cx = x + 190;
+        const u = (t * .85) % 1;
+        glow(cx, cy, 46, cyan + '33');
+        dot(cx, cy, 34, '#4ef2ff1c', cyan, 2.4);
+        dot(cx, cy, 34 + sin(t * 5) * 4, null, '#4ef2ff66', 1.2);
+        drawShip(cx, cy, 0, .92);
+        const bx = cx + 38 + u * 350;
+        glow(bx, cy, 18, cyan + '99');
+        line(bx - 36, cy, bx, cy, cyan, 4.2);
+        dot(bx, cy, 4.2, white);
+        ringPoly(x + 545, cy, 17, 5, t * .5, '#1c1229', red, 1.8);
+        tag('1.5× SHIELD REGEN', cx, y + 20, cyan, 'center', 10.5);
+        tag('+18% WEAPON DMG WHILE SHIELDED', x + 465, y + 20, emerald, 'center', 10.5);
+      } else {
+        // capOver — Eternal Corona
+        const cx = x + w * .5;
+        const u = (t * 1.55) % 1;
+        glow(cx, cy, 62, accent + '44');
+        c.globalAlpha = 1 - u;
+        dot(cx, cy, 20 + u * 96, null, accent, 3.2);
+        dot(cx, cy, 12 + u * 64, null, white, 1.4);
+        c.globalAlpha = 1;
+        drawShip(cx, cy, sin(t * 1.4) * .2, .94);
+        for (let i = 0; i < 4; i++) {
+          const a = i * tau / 4 + .45;
+          const ex = cx + cos(a) * 140, ey = cy + sin(a) * 44;
+          ringPoly(ex, ey, 13, 4, t * .7 + i, '#1c1229', red, 1.7);
+          dot(ex, ey, 3.5, accent);
+        }
+        tag('0.6s NOVA PULSES (2×)  ·  +55% OVERDRIVE DMG', x + w - 16, y + 18, accent, 'right', 10);
+      }
+
+      c.restore();
+      tag('LIVE MASTERY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
+    }
+
     function hitIn(x, y, w, h, vx, vy, vw, vh, fn) {
       const cx = max(x, vx), cy = max(y, vy);
       const cw = min(x + w, vx + vw) - cx, ch = min(y + h, vy + vh) - cy;
@@ -5574,16 +5802,16 @@
       txt('CODEX', 96, 64, 22, white, 'left', 850);
       tag('DYSON ARCHIVE', 96, 84, mut, 'left', 11);
 
-      const tabs = ['Mods (' + cards.length + ')', 'Synergies (' + SYNERGIES.length + ')', 'Gear (' + (WEAPONS.length + SHIPS.length - 2) + ')', 'Hostiles (' + CODEX_FOES.length + ')', 'Systems'];
+      const tabs = ['Mods (' + cards.length + ')', 'Synergies (' + SYNERGIES.length + ')', 'Capstones (' + CAPSTONES.length + ')', 'Gear (' + (WEAPONS.length + SHIPS.length - 2) + ')', 'Hostiles (' + CODEX_FOES.length + ')', 'Systems'];
       tabs.forEach((label, i) => {
-        const tx = 246 + i * 144;
+        const tx = 232 + i * 128;
         const active = codexTab === i;
-        const hov = hit(tx, 53, 134, 36, () => { codexTab = i; codexDrag = null; });
-        box(tx, 53, 134, 36, active ? '#1b2944' : (hov ? '#131d33' : '#0d1528'), 8, active ? accent : (hov ? '#ffffff55' : '#ffffff20'), active ? 1.6 : 1);
-        txt(label, tx + 67, 71, 12.5, active ? white : (hov ? '#e5eefc' : mut), 'center', active ? 750 : 600);
+        const hov = hit(tx, 53, 118, 36, () => { codexTab = i; codexDrag = null; });
+        box(tx, 53, 118, 36, active ? '#1b2944' : (hov ? '#131d33' : '#0d1528'), 8, active ? accent : (hov ? '#ffffff55' : '#ffffff20'), active ? 1.6 : 1);
+        txt(label, tx + 59, 71, 12, active ? white : (hov ? '#e5eefc' : mut), 'center', active ? 750 : 600);
       });
 
-      if (inRun) tag('PAUSED', 1054, 71, accent, 'right', 12);
+      if (inRun) tag('PAUSED', 1058, 71, accent, 'right', 11.5);
       btn(1072, 53, 128, 36, 'Close  [ESC]', closeCodex, false);
       line(56, 104, 1224, 104, '#ffffff16', 1);
 
@@ -5608,6 +5836,7 @@
             const isPartner = selectedPartners.has(k);
             const hov = hitIn(tx, ty, 201, 121, 78, 118, 632, 520, () => { codexModIdx = k; });
             const hasSynLink = SYNERGIES.some(s => s.a === k || s.b === k);
+            const hasCapLink = CAPSTONES.some(cp => cp.mod === k);
 
             box(tx, ty, 201, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
             drawModEmblem(k, tx + 34, ty + 47, .54);
@@ -5616,7 +5845,10 @@
             tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 56, mut, 'left', 10.5);
 
             line(tx + 14, ty + 84, tx + 187, ty + 84, '#ffffff12', 1);
-            if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
+            if (isPartner) tag('★ PARTNER', tx + 14, ty + 102, accent, 'left', 10);
+            else if (hasSynLink && hasCapLink) tag('★ SYN · ◆ CAP', tx + 14, ty + 102, accent, 'left', 9.5);
+            else if (hasSynLink) tag('★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
+            else if (hasCapLink) tag('◆ LV.4 CAPSTONE', tx + 14, ty + 102, cyan, 'left', 9.5);
             else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 102, '#7d92b4', 'left', 10);
 
             if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 187, ty + 102, col, 'right', 10.5);
@@ -5648,23 +5880,72 @@
         });
         line(760, 425, 1176, 425, '#ffffff14', 1);
 
-        // Linked Synergies or Tactical Pairing
+        // Linked Synergies, Lv. 4 Capstone, or Tactical Pairing
         const linked = SYNERGIES.map((s, idx) => ({ ...s, idx })).filter(s => s.a === k || s.b === k);
-        if (linked.length > 0) {
-          tag('DUO SYNERGIES   ·   CLICK TO INSPECT', 760, 446, accent, 'left', 11);
-          linked.forEach((s, i) => {
-            const sy = 464 + i * 66;
+        const capIdx = CAPSTONES.findIndex(cp => cp.mod === k);
+        const capEntry = capIdx >= 0 ? CAPSTONES[capIdx] : null;
+        if (linked.length > 0 && capEntry) {
+          const compact = linked.length >= 2;
+          tag((compact ? 'DUO SYNERGIES & LV.4 CAPSTONE' : 'DUO SYNERGY & LV.4 CAPSTONE') + '   ·   CLICK TO INSPECT', 760, 444, accent, 'left', 10.5);
+          if (compact) {
+            linked.forEach((s, i) => {
+              const sy = 458 + i * 40;
+              const partnerIdx = s.a === k ? s.b : s.a;
+              const sh = hit(760, sy, 416, 35, () => openCodex(1, s.idx));
+              box(760, sy, 416, 35, sh ? '#1a2744' : '#111b31', 8, sh ? s.col : '#ffb84d48', sh ? 1.5 : 1);
+              tag('★ ' + s.name, 774, sy + 18, s.col, 'left', 11.5);
+              tag('+ ' + cards[partnerIdx][0] + '  ↗', 1162, sy + 18, accent, 'right', 11);
+            });
+            const cy0 = 458 + linked.length * 40 + 4;
+            const ch = hit(760, cy0, 416, 46, () => openCodex(2, capIdx));
+            box(760, cy0, 416, 46, ch ? '#1a2a46' : '#111d34', 9, ch ? capEntry.col : '#4ef2ff66', ch ? 1.6 : 1.1);
+            tag('◆ ' + capEntry.name, 774, cy0 + 16, capEntry.col, 'left', 12);
+            tag('LV.4 CAPSTONE  ↗', 1162, cy0 + 16, accent, 'right', 10.5);
+            txt(capEntry.desc, 774, cy0 + 34, 11.2, '#cfdcf2', 'left', 500);
+          } else {
+            const s = linked[0];
             const partnerIdx = s.a === k ? s.b : s.a;
-            const sh = hit(760, sy, 416, 56, () => openCodex(1, s.idx));
-            box(760, sy, 416, 56, sh ? '#1a2744' : '#111b31', 10, sh ? s.col : '#ffb84d55', sh ? 1.6 : 1);
-            tag('★ ' + s.name, 776, sy + 19, s.col, 'left', 13);
-            tag('+ ' + cards[partnerIdx][0] + '  ↗', 1160, sy + 19, accent, 'right', 12);
-            txt(s.desc, 776, sy + 39, 12, '#cfdcf2', 'left', 500);
+            const sh = hit(760, 460, 416, 54, () => openCodex(1, s.idx));
+            box(760, 460, 416, 54, sh ? '#1a2744' : '#111b31', 10, sh ? s.col : '#ffb84d55', sh ? 1.6 : 1);
+            tag('★ ' + s.name, 776, 478, s.col, 'left', 12.5);
+            tag('+ ' + cards[partnerIdx][0] + '  ↗', 1160, 478, accent, 'right', 11.5);
+            txt(s.desc, 776, 498, 11.8, '#cfdcf2', 'left', 500);
+
+            const ch = hit(760, 524, 416, 54, () => openCodex(2, capIdx));
+            box(760, 524, 416, 54, ch ? '#1a2a46' : '#111d34', 10, ch ? capEntry.col : '#4ef2ff66', ch ? 1.6 : 1.1);
+            tag('◆ ' + capEntry.name, 776, 542, capEntry.col, 'left', 12.5);
+            tag('LV.4 CAPSTONE  ↗', 1160, 542, accent, 'right', 11.5);
+            txt(capEntry.desc, 776, 562, 11.8, '#cfdcf2', 'left', 500);
+
+            wrapTxt(info.tip, 760, 594, 416, 17, 12, '#9fb3d2', 500);
+          }
+        } else if (linked.length > 0) {
+          tag('DUO SYNERGIES   ·   CLICK TO INSPECT', 760, 446, accent, 'left', 11);
+          const rowStep = linked.length >= 3 ? 52 : 66;
+          const rowH = linked.length >= 3 ? 46 : 56;
+          linked.forEach((s, i) => {
+            const sy = 462 + i * rowStep;
+            const partnerIdx = s.a === k ? s.b : s.a;
+            const sh = hit(760, sy, 416, rowH, () => openCodex(1, s.idx));
+            box(760, sy, 416, rowH, sh ? '#1a2744' : '#111b31', 10, sh ? s.col : '#ffb84d55', sh ? 1.6 : 1);
+            tag('★ ' + s.name, 776, sy + (rowH === 46 ? 16 : 19), s.col, 'left', 12.5);
+            tag('+ ' + cards[partnerIdx][0] + '  ↗', 1160, sy + (rowH === 46 ? 16 : 19), accent, 'right', 11.5);
+            txt(s.desc, 776, sy + (rowH === 46 ? 33 : 39), 11.8, '#cfdcf2', 'left', 500);
           });
           if (linked.length === 1) {
             tag('TACTICAL NOTE', 760, 542, cyan, 'left', 11);
             wrapTxt(info.tip, 760, 564, 416, 19, 13, '#b8c8e2', 500);
           }
+        } else if (capEntry) {
+          tag('LV. 4 MASTERY CAPSTONE   ·   CLICK TO INSPECT', 760, 446, capEntry.col, 'left', 11);
+          const ch = hit(760, 464, 416, 58, () => openCodex(2, capIdx));
+          box(760, 464, 416, 58, ch ? '#1a2a46' : '#111d34', 10, ch ? capEntry.col : '#4ef2ff66', ch ? 1.6 : 1.1);
+          tag('◆ ' + capEntry.name, 776, 484, capEntry.col, 'left', 13);
+          tag('LV.4 MASTERY  ↗', 1160, 484, accent, 'right', 11.5);
+          txt(capEntry.desc, 776, 505, 12, '#cfdcf2', 'left', 500);
+
+          tag('TACTICAL NOTE', 760, 544, cyan, 'left', 11);
+          wrapTxt(info.tip, 760, 566, 416, 19, 13, '#b8c8e2', 500);
         } else {
           tag('TACTICAL PAIRING', 760, 448, cyan, 'left', 11);
           box(760, 466, 416, 146, '#101a2f', 10, '#ffffff16', 1);
@@ -5738,13 +6019,88 @@
         line(514, 594, 1176, 594, '#ffffff14', 1);
         txt('Draft screens highlight any card that completes an unlocked Synergy with a ★ SYNERGY badge.', 514, 616, 13, mut, 'left', 500);
       } else if (codexTab === 2) {
-        // TAB 2: WEAPONS & SHIP HULLS (Single Scrollable Directory + Live Dossier)
+        // TAB 2: LV. 4 MASTERY CAPSTONES (Scrollable List + Right Blueprint)
+        const contentH = (CAPSTONES.length - 1) * 114 + 104;
+        drawCodexScrollPane(2, 78, 118, 384, 520, contentH, 468, (scrollY) => {
+          CAPSTONES.forEach((cp, i) => {
+            const ty = 118 + i * 114 - scrollY;
+            if (ty + 104 < 114 || ty > 642) return;
+            const sel = codexCapIdx === i;
+            const hov = hitIn(80, ty, 376, 104, 78, 118, 384, 520, () => { codexCapIdx = i; });
+            const activeNow = inRun && unlockedCaps.has(cp.id);
+            const curLv = inRun ? (mods[cp.mod] || 0) : 0;
+            const inProgress = inRun && !activeNow && curLv > 0;
+
+            box(80, ty, 376, 104, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? cp.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
+            const statusTxt = activeNow ? 'ACTIVE IN RUN' : inProgress ? 'LV. ' + curLv + '/' + cp.lvl + ' READY' : (hasBit('seen_caps', i) ? 'MASTERED' : 'LV. 4 CAPSTONE');
+            const statusCol = activeNow ? emerald : inProgress ? accent : (hasBit('seen_caps', i) ? '#7b98bf' : mut);
+            tag(String(i + 1).padStart(2, '0') + '  ·  ' + statusTxt, 96, ty + 20, statusCol, 'left', 10.5);
+            txt(cp.name, 96, ty + 44, 18, white, 'left', 850);
+            tag(cards[cp.mod][0] + '  Lv. ' + cp.lvl, 96, ty + 67, cp.col, 'left', 11.5);
+            txt(cp.desc, 96, ty + 87, 11.5, mut, 'left', 500);
+          });
+        });
+
+        // Right Capstone Mastery Blueprint
+        const cp = CAPSTONES[codexCapIdx];
+        const info = CAPSTONE_INFO[cp.id];
+        const mc = cards[cp.mod];
+        const curLv = inRun ? (mods[cp.mod] || 0) : 0;
+        const activeNow = inRun && unlockedCaps.has(cp.id);
+        box(490, 118, 710, 520, '#0c1426', 14, '#ffffff22', 1.2);
+
+        // Interactive Requirement Row: Parent Mod -> Lv.4 Threshold -> Capstone Emblem
+        const rh = hit(514, 136, 266, 66, () => openCodex(0, cp.mod));
+        box(514, 136, 266, 66, rh ? '#1a2846' : '#111b31', 10, rh ? mc[3] : (activeNow ? emerald : '#ffffff24'), rh || activeNow ? 1.6 : 1);
+        drawModEmblem(cp.mod, 546, 169, .5);
+        txt(mc[0], 578, 159, 15, white, 'left', 750);
+        tag(inRun ? ('STACKS ×' + curLv + ' / ' + cp.lvl + '  ·  INSPECT ↗') : ('REQUIRES LV. ' + cp.lvl + '  ·  INSPECT ↗'), 578, 180, activeNow ? emerald : mc[3], 'left', 10);
+
+        txt('→', 800, 169, 22, accent, 'center', 800);
+
+        // Lv. 4 Mastery Progress Box
+        box(822, 136, 174, 66, '#101a30', 10, activeNow ? emerald : '#ffb84d55', activeNow ? 1.6 : 1.1);
+        tag(activeNow ? 'MASTERY ACTIVE' : (hasBit('seen_caps', codexCapIdx) ? 'CAREER MASTERED' : 'MASTERY TRIGGER'), 909, 154, activeNow ? emerald : accent, 'center', 10);
+        txt(inRun ? ('LV. ' + min(cp.lvl, curLv) + ' / ' + cp.lvl) : ('LV. ' + cp.lvl + ' STACKS'), 909, 178, 17, white, 'center', 820, true);
+        // Progress bar pips
+        for (let pIdx = 0; pIdx < cp.lvl; pIdx++) {
+          const filled = inRun ? curLv > pIdx : hasBit('seen_caps', codexCapIdx);
+          box(846 + pIdx * 32, 192, 26, 4, filled ? (activeNow ? emerald : cp.col) : '#ffffff1c', 2);
+        }
+
+        txt('=', 1016, 169, 22, accent, 'center', 800);
+
+        // Capstone Mastery Emblem
+        glow(1106, 169, 44, cp.col + '38');
+        ringPoly(1106, 169, 28, 8, t * .45, null, cp.col, 2);
+        ringPoly(1106, 169, 16, 4, -t * .85, cp.col, white, 1.1);
+        tag(cp.name, 1106, 208, cp.col, 'center', 9.5);
+
+        // Live Animated Preview
+        drawCapstonePreview(cp.id, 514, 222, 662, 152);
+
+        // Detailed text & 2x2 metrics
+        txt(cp.name, 514, 396, 21, white, 'left', 850);
+        tag('AUTO-AWAKENS AT LV. ' + cp.lvl + ' OF ' + mc[0].toUpperCase(), 1176, 396, accent, 'right', 11);
+        wrapTxt(info.detail, 514, 424, 662, 20, 14, '#dce6f7', 500);
+
+        info.stats.forEach(([lbl, val], i) => {
+          const cx = 514 + (i % 2) * 340, cy = 482 + floor(i / 2) * 52;
+          box(cx, cy, 322, 42, '#101a30', 8, '#ffffff14', 1);
+          tag(lbl, cx + 14, cy + 14, mut, 'left', 10);
+          txt(val, cx + 14, cy + 30, 13, white, 'left', 700, true);
+        });
+
+        line(514, 594, 1176, 594, '#ffffff14', 1);
+        txt('Draft screens highlight any Lv. 3 eligible mod with a ★ CAPSTONE LV.4 badge on its next upgrade.', 514, 616, 13, mut, 'left', 500);
+      } else if (codexTab === 3) {
+        // TAB 3: WEAPONS & SHIP HULLS (Single Scrollable Directory + Live Dossier)
         const wepCount = WEAPONS.length - 1;
         const shipCount = SHIPS.length - 1;
         const shipHeaderY = 144 + wepCount * 60 + 10;
         const shipListY = shipHeaderY + 16;
         const contentH = (shipListY - 118) + (shipCount - 1) * 60 + 52;
-        drawCodexScrollPane(2, 78, 118, 404, 520, contentH, 488, (scrollY) => {
+        drawCodexScrollPane(3, 78, 118, 404, 520, contentH, 488, (scrollY) => {
           tag('WEAPONS   (' + wepCount + '  ·  1 ACTIVE SLOT)', 80, 128 - scrollY, cyan, 'left', 11);
           for (let i = 0; i < wepCount; i++) {
             const w = WEAPONS[i + 1], ty = 144 + i * 60 - scrollY;
@@ -5812,10 +6168,10 @@
         line(534, 532, 1176, 532, '#ffffff14', 1);
         tag('BUILD SYNERGY TIP', 534, 552, emerald, 'left', 11);
         wrapTxt(gItem.tip, 534, 576, 642, 21, 14, '#cfe6dc', 500);
-      } else if (codexTab === 3) {
-        // TAB 3: HOSTILES & DYSON WARDENS (Scrollable 10 Fleet Units + 3 Unique Bosses)
+      } else if (codexTab === 4) {
+        // TAB 4: HOSTILES & DYSON WARDENS (Scrollable 10 Fleet Units + 3 Unique Bosses)
         const contentH = 640 + max(0, CODEX_FOES.length - 11) * 68 + 60;
-        drawCodexScrollPane(3, 78, 118, 404, 520, contentH, 488, (scrollY) => {
+        drawCodexScrollPane(4, 78, 118, 404, 520, contentH, 488, (scrollY) => {
           tag('CORONA FLEET   (10)', 80, 128 - scrollY, mut, 'left', 11);
           for (let i = 0; i < 10; i++) {
             const f = CODEX_FOES[i], ty = 144 + i * 58 - scrollY;
@@ -5934,7 +6290,7 @@
         if (inRun) {
           const totalStacks = mods.reduce((a, b) => a + b, 0);
           tag('CURRENT LOADOUT  ·  ' + curWeapon().name.toUpperCase() + ' + ' + curShip().name.toUpperCase(), 692, 583, cyan, 'left', 10);
-          tag('BREACH ' + String(wave).padStart(2, '0') + '  ·  ' + score.toLocaleString() + ' PTS  ·  ' + totalStacks + ' MODS  ·  ' + unlockedSyn.size + ' SYNS', 692, 603, white, 'left', 12);
+          tag('BREACH ' + String(wave).padStart(2, '0') + '  ·  ' + score.toLocaleString() + ' PTS  ·  ' + totalStacks + ' MODS  ·  ' + unlockedSyn.size + ' SYNS  ·  ' + unlockedCaps.size + ' CAPS', 692, 603, white, 'left', 11.5);
         } else {
           tag('PILOT CAREER RECORD', 692, 583, accent, 'left', 10);
           tag(record(), 692, 603, white, 'left', 12);
@@ -5945,11 +6301,12 @@
       line(56, 648, 1224, 648, '#ffffff14', 1);
       const seenM = countBits(read('seen_mods'));
       const seenS = countBits(read('seen_syns'));
+      const seenC = countBits(read('seen_caps'));
       const seenG = countBits(read('seen_weps')) + countBits(read('seen_ships'));
       const seenB = countBits(read('seen_boss'));
       const totalGear = (WEAPONS.length - 1) + (SHIPS.length - 1);
-      tag('ARCHIVE   ·   MODS ' + seenM + '/' + cards.length + '   ·   SYNS ' + seenS + '/' + SYNERGIES.length + '   ·   GEAR ' + seenG + '/' + totalGear + '   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 11);
-      tag('1–5 TABS   ·   SCROLL / ARROWS   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 11);
+      tag('ARCHIVE   ·   MODS ' + seenM + '/' + cards.length + '   ·   SYNS ' + seenS + '/' + SYNERGIES.length + '   ·   CAPS ' + seenC + '/' + CAPSTONES.length + '   ·   GEAR ' + seenG + '/' + totalGear + '   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 10.5);
+      tag('1–6 TABS   ·   SCROLL / ARROWS   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 10.5);
     }
 
     function drawCoopLobby() {
@@ -6436,8 +6793,8 @@
         else document.documentElement.requestFullscreen?.().catch(() => {});
       } else if (mode === 'codex') {
         if (e.code === 'Escape' || e.code === 'KeyC') closeCodex();
-        else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
-          codexTab = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+        else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code)) {
+          codexTab = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
           codexDrag = null;
         } else if (e.code === 'PageDown' || e.code === 'PageUp') {
           const maxS = getCodexScrollMax(codexTab);
@@ -6454,14 +6811,18 @@
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexSynIdx = (codexSynIdx + SYNERGIES.length - 1) % SYNERGIES.length;
           ensureCodexVisible(1, codexSynIdx);
         } else if (codexTab === 2) {
+          if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexCapIdx = (codexCapIdx + 1) % CAPSTONES.length;
+          else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexCapIdx = (codexCapIdx + CAPSTONES.length - 1) % CAPSTONES.length;
+          ensureCodexVisible(2, codexCapIdx);
+        } else if (codexTab === 3) {
           const totalG = (WEAPONS.length - 1) + (SHIPS.length - 1);
           if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexGearIdx = (codexGearIdx + 1) % totalG;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexGearIdx = (codexGearIdx + totalG - 1) % totalG;
-          ensureCodexVisible(2, codexGearIdx);
-        } else if (codexTab === 3) {
+          ensureCodexVisible(3, codexGearIdx);
+        } else if (codexTab === 4) {
           if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexFoeIdx = (codexFoeIdx + 1) % CODEX_FOES.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexFoeIdx = (codexFoeIdx + CODEX_FOES.length - 1) % CODEX_FOES.length;
-          ensureCodexVisible(3, codexFoeIdx);
+          ensureCodexVisible(4, codexFoeIdx);
         }
       } else if (mode === 'coop') {
         if (e.code === 'Escape') { coopLeave(); return; }
