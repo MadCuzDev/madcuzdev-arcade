@@ -245,8 +245,7 @@ wss.on('connection', ws => {
         p.name = sanitizeName(msg.name, slot === 0 ? 'VANGUARD-1' : 'VANGUARD-2');
         p.token = genToken();
         if (room.mode !== 'lobby') {
-          room.resetPilotForRun(p);
-          p.draftCount = maxDraftCount(room);
+          room.applyLateJoinCatchup(p);
         }
       }
       entry.sockets[slot] = ws;

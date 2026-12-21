@@ -468,8 +468,7 @@
         p1.name = sanitizeName(msg.name, 'VANGUARD-2');
         p1.token = genToken();
         if (room.mode !== 'lobby') {
-          room.resetPilotForRun(p1);
-          p1.draftCount = Math.max(room.pilots[0].draftCount, p1.draftCount);
+          room.applyLateJoinCatchup(p1);
         }
       }
       this.guestConnected = true;
