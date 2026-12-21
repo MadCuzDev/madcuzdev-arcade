@@ -42,15 +42,31 @@ const SYNERGIES = [
   { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN }
 ];
 
+const CAPSTONES = [
+  { id: 'capSplit', mod: 0, lvl: 4, name: 'NOVA BARRAGE', desc: 'Every 3rd volley adds +2 heavy solar bolts (+30% dmg)', col: ACCENT },
+  { id: 'capPierce', mod: 1, lvl: 4, name: 'ORBITAL PENETRATOR', desc: '+45% damage vs shields & Dyson Wardens', col: CYAN },
+  { id: 'capArc', mod: 2, lvl: 4, name: 'TESLA OVERLOAD', desc: 'Chain Arcs deal +35% damage & trigger shock bursts', col: '#5cf2ff' },
+  { id: 'capRate', mod: 5, lvl: 4, name: 'HYPER CYCLER', desc: '+25% crit damage & faster Overdrive / Dash cycling', col: ACCENT },
+  { id: 'capCrit', mod: 10, lvl: 4, name: 'EXECUTION PROTOCOL', desc: 'Crits hit for 2.95x dmg & restore +2.5% Overdrive', col: EMERALD },
+  { id: 'capRic', mod: 12, lvl: 4, name: 'MIRROR STORM', desc: 'Ricochets gain +30% dmg & +20% speed per bounce', col: CYAN },
+  { id: 'capShield', mod: 15, lvl: 4, name: 'SOLAR BASTION', desc: '+50% shield regen & +18% weapon dmg while shielded', col: CYAN },
+  { id: 'capOver', mod: 21, lvl: 4, name: 'ETERNAL CORONA', desc: '+30% Overdrive weapon dmg & 2x faster nova pulses', col: ACCENT }
+];
+
+const SHOT_KINDS = ['bolt', 'rail', 'flak', 'salvo', 'disc', 'torrent', 'mortar', 'missile'];
+const SHOT_KIND_MAP = Object.fromEntries(SHOT_KINDS.map((k, i) => [k, i]));
+const PACK_PAL = ['', CYAN, ACCENT, RED, VIOLET, EMERALD, '#8be9ff', '#ff8b3d', '#ffd447', '#7dff57', '#ff66b2', '#5cf2ff'];
+const PACK_PAL_MAP = Object.fromEntries(PACK_PAL.map((c, i) => [c.toLowerCase(), i]));
+
 const WEAPONS = [
   { id: 'pulse', name: 'Pulse Cannon', col: CYAN, dmgMult: 1, rateMult: 1, speed: 840, pierce: 0, bounces: 0, critBonus: 0, life: 1.45 },
   { id: 'rail', name: 'Raildriver', col: CYAN, dmgMult: 2.35, rateMult: 0.48, speed: 1500, pierce: 2, bounces: 0, critBonus: 0.15, life: 1.15 },
   { id: 'flak', name: 'Flak Array', col: ACCENT, dmgMult: 0.62, rateMult: 0.64, speed: 760, pierce: 0, bounces: 0, critBonus: 0, life: 0.72, pellets: 5 },
-  { id: 'salvo', name: 'Salvo Launcher', col: EMERALD, dmgMult: 0.95, rateMult: 0.78, speed: 600, pierce: 0, bounces: 0, critBonus: 0, life: 2.1, missiles: 2 },
-  { id: 'beam', name: 'Thermal Beam', col: RED, dmgMult: 0.38, rateMult: 3.1, speed: 1600, pierce: 99, bounces: 0, critBonus: 0, life: 0.1, range: 540 },
+  { id: 'salvo', name: 'Salvo Launcher', col: EMERALD, dmgMult: 0.88, rateMult: 0.78, speed: 600, pierce: 0, bounces: 0, critBonus: 0, life: 2.1, missiles: 2 },
+  { id: 'beam', name: 'Thermal Beam', col: RED, dmgMult: 0.34, rateMult: 3.1, speed: 1600, pierce: 99, bounces: 0, critBonus: 0, life: 0.1, range: 540 },
   { id: 'disc', name: 'Vortex Disc', col: VIOLET, dmgMult: 1.75, rateMult: 0.62, speed: 580, pierce: 1, bounces: 3, critBonus: 0, life: 2.4, rad: 13 },
   { id: 'torrent', name: 'Torrent', col: '#8be9ff', dmgMult: 0.45, rateMult: 2.25, speed: 960, pierce: 0, bounces: 0, critBonus: 0, life: 1.35, jitter: 0.075 },
-  { id: 'arc', name: 'Arc Whip', col: '#5cf2ff', dmgMult: 1.25, rateMult: 0.92, speed: 1200, pierce: 0, bounces: 0, critBonus: 0.08, life: 0.2, range: 410 },
+  { id: 'arc', name: 'Arc Whip', col: '#5cf2ff', dmgMult: 1.65, rateMult: 1.04, speed: 1200, pierce: 0, bounces: 0, critBonus: 0.10, life: 0.2, range: 430 },
   { id: 'mortar', name: 'Nova Mortar', col: '#ff8b3d', dmgMult: 2.15, rateMult: 0.56, speed: 520, pierce: 0, bounces: 0, critBonus: 0.05, life: 1.05, rad: 11, blastR: 108 }
 ];
 
@@ -151,6 +167,7 @@ function createPilot(slot) {
     pdCd: 0.8,
     frostCd: 0.9,
     volleyNum: 0,
+    beamHeat: 0,
     fury: 0,
     overPulse: 0,
     over: 0,
@@ -164,8 +181,12 @@ function createPilot(slot) {
     shipId: 0,
     mods: new Array(24).fill(0),
     unlockedSyn: new Set(),
+    unlockedCaps: new Set(),
+    banished: new Set(),
     draftCount: 0,
     rerolls: 5,
+    banishes: 3,
+    draftPicksLeft: 1,
     draftKind: 'mod',
     draftLocked: false,
     modChoices: [],
@@ -290,14 +311,16 @@ class CoopRoom {
     p.sh = sh.shield; p.maxSh = sh.shield; p.shDelay = 0;
     p.cd = 0; p.inv = 1.4; p.dash = 0; p.fire = 0; p.seek = 1;
     p.wellCd = 1.2; p.mineCd = 1.4; p.trailCd = 0; p.pdCd = 0.8; p.frostCd = 0.9;
-    p.volleyNum = 0; p.fury = 0; p.overPulse = 0;
+    p.volleyNum = 0; p.beamHeat = 0; p.fury = 0; p.overPulse = 0;
     p.over = 0; p.overTimer = 0; p.bladeFlare = 0;
     p.downed = false; p.reviveProg = 0;
     p.kills = 0; p.dmgDealt = 0;
     p.weaponId = 0; p.shipId = 0;
     p.mods = new Array(24).fill(0);
     p.unlockedSyn = new Set();
-    p.draftCount = 0; p.rerolls = 5; p.draftKind = 'mod'; p.draftLocked = false;
+    p.unlockedCaps = new Set();
+    p.banished = new Set();
+    p.draftCount = 0; p.rerolls = 5; p.banishes = 3; p.draftPicksLeft = 1; p.draftKind = 'mod'; p.draftLocked = false;
     p.modChoices = []; p.weaponChoices = []; p.shipChoices = []; p.choices = [];
     p.draftDone = false;
     p.drones = []; p.turrets = [];
@@ -421,6 +444,12 @@ class CoopRoom {
         this.announceSynergy(`${p.name} AWAKENED ${s.name}  —  ${s.desc}`);
       }
     });
+    CAPSTONES.forEach(cp => {
+      if (!p.unlockedCaps.has(cp.id) && p.mods[cp.mod] >= cp.lvl) {
+        p.unlockedCaps.add(cp.id);
+        this.announceSynergy(`${p.name} CAPSTONE  //  ${cp.name}  —  ${cp.desc}`);
+      }
+    });
   }
 
   nextWave() {
@@ -459,7 +488,8 @@ class CoopRoom {
     p.weaponChoices = rollGearPool(WEAPONS.length, p.weaponId);
     p.shipChoices = rollGearPool(SHIPS.length, p.shipId);
 
-    let pool = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
+    let pool = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+    if (pool.length < 3) pool = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
     p.modChoices = [];
     const synPartners = [];
     for (const s of SYNERGIES) {
@@ -496,6 +526,7 @@ class CoopRoom {
   refit() {
     this.haz = [];
     this.shots = [];
+    const isBossReward = this.wave > 0 && this.wave % 6 === 0;
     for (const p of this.pilots) {
       if (!p.connected) {
         p.draftDone = true;
@@ -506,7 +537,12 @@ class CoopRoom {
         p.reviveProg = 0;
         p.h = max(round(p.max * 0.55), 1);
       }
+      if (isBossReward) p.rerolls++;
+      p.draftPicksLeft = isBossReward ? 2 : 1;
       this.rollDraftForPilot(p);
+    }
+    if (isBossReward) {
+      this.say('WARDEN BOUNTY  ·  +1 REROLL  ·  DOUBLE REFIT!');
     }
     this.mode = 'draft';
   }
@@ -533,7 +569,8 @@ class CoopRoom {
       p.choices = p.shipChoices;
     } else {
       const prev = p.modChoices || [];
-      const eligible = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
+      let eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+      if (eligible.length < 3) eligible = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
       const fresh = eligible.filter(i => !prev.includes(i));
       const fallback = eligible.filter(i => prev.includes(i));
       const next = [];
@@ -547,6 +584,25 @@ class CoopRoom {
       p.choices = p.modChoices;
     }
     this.sound(480, 0.12, 'triangle', 0.045, 760);
+  }
+
+  banishDraft(slot, idx) {
+    if (this.mode !== 'draft') return;
+    const p = this.pilots[slot];
+    if (!p || !p.connected || p.draftDone || p.draftKind !== 'mod' || p.banishes <= 0) return;
+    if (idx < 0 || idx > 2 || p.modChoices[idx] === undefined) return;
+    const removedMod = p.modChoices[idx];
+    p.banished.add(removedMod);
+    p.banishes--;
+    const eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !p.modChoices.includes(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+    if (eligible.length > 0) {
+      p.modChoices[idx] = pick(eligible);
+    } else {
+      const fb = p.mods.map((_, i) => i).filter(i => !p.modChoices.includes(i) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+      if (fb.length > 0) p.modChoices[idx] = pick(fb);
+    }
+    p.choices = p.modChoices;
+    this.sound(240, 0.14, 'sawtooth', 0.04, 110);
   }
 
   pickDraft(slot, idx) {
@@ -570,6 +626,11 @@ class CoopRoom {
     }
     p.draftCount++;
     p.h = min(p.max, p.h + 30);
+    p.draftPicksLeft = max(0, (p.draftPicksLeft || 1) - 1);
+    if (p.draftPicksLeft > 0) {
+      this.rollDraftForPilot(p);
+      return;
+    }
     p.draftDone = true;
     this.checkAllDraftsDone();
   }
@@ -715,10 +776,17 @@ class CoopRoom {
     const sh = this.curShip(p);
     if (e.vuln > 0 && p.mods[17] > 0) rawDmg *= (1.18 + 0.10 * p.mods[17]);
     if (p.mods[18] > 0 && e.h < e.max * 0.5) rawDmg *= (1 + 0.25 * p.mods[18]);
+    // Capstones: Orbital Penetrator (+45% vs shields & bosses) & Solar Bastion (+18% while shielded)
+    if (p.mods[1] >= 4 && (e.sh > 0 || e.boss)) rawDmg *= 1.45;
+    if (p.mods[15] >= 4 && p.sh > 0) rawDmg *= 1.18;
 
     const critChance = min(0.95, p.mods[10] * 0.20 + sh.critBonus + critBonus);
     const isCrit = forceCrit || (critChance > 0 && random() < critChance);
-    let d = rawDmg * (isCrit ? (critMultOverride || 2.2) : 1);
+    const baseCritMult = (p.mods[10] >= 4 ? 2.95 : 2.2) + (p.mods[5] >= 4 ? 0.25 : 0);
+    let d = rawDmg * (isCrit ? (critMultOverride || baseCritMult) : 1);
+    if (isCrit && p.mods[10] >= 4 && p.overTimer <= 0 && !p.downed) {
+      p.over = min(100, p.over + 2.5);
+    }
 
     if (e.sh > 0) {
       const absorb = min(e.sh, d);
@@ -735,6 +803,16 @@ class CoopRoom {
     e.h -= d;
     e.flash = 0.075;
 
+    // Boss Phase-2 dramatic transition at 50% HP
+    if (e.boss && !e.p2Triggered && e.h > 0 && e.h < e.max * 0.5) {
+      e.p2Triggered = true;
+      this.shockwave(e.x, e.y, 260, e.col, 4.5, 0.5);
+      this.burst(e.x, e.y, e.col, 36, 290, 3.0);
+      this.emit({ k: 'p2', x: r1(e.x), y: r1(e.y), c: e.col });
+      this.chord([110, 165, 220], 0.45, 'sawtooth', 0.09);
+      this.say(BOSS_NAMES[this.variant] + '  //  PHASE II OVERDRIVE');
+    }
+
     let executed = false;
     if (!e.boss && e.h > 0 && p.mods[18] > 0 && e.h / e.max <= min(0.30, 0.10 + 0.05 * p.mods[18])) {
       p.dmgDealt += e.h;
@@ -750,7 +828,9 @@ class CoopRoom {
     }
 
     if (!fromChain && !executed && p.mods[2] > 0 && random() < 0.55) {
-      this.chainLightning(e, d * (0.42 + 0.12 * p.mods[2]), 1 + p.mods[2], new Set([e]), p);
+      const arcMult = p.mods[2] >= 4 ? 1.35 : 1;
+      this.chainLightning(e, d * (0.42 + 0.12 * p.mods[2]) * arcMult, 1 + p.mods[2], new Set([e]), p);
+      if (p.mods[2] >= 4) this.shockwave(e.x, e.y, 58, '#5cf2ff', 2, 0.18);
     }
 
     if (e.h > 0) return;
@@ -948,7 +1028,6 @@ class CoopRoom {
   }
 
   fireShot(p, a, homing = false, extraDmg = 1, opts = null) {
-    if (this.shots.length >= 220) this.shots.shift();
     const ox = opts && opts.x !== undefined ? opts.x : p.x + cos(a) * 16;
     const oy = opts && opts.y !== undefined ? opts.y : p.y + sin(a) * 16;
     this.shots.push({
@@ -1021,7 +1100,7 @@ class CoopRoom {
       if (p.overTimer > 0) {
         p.overTimer -= dt;
         if (p.mods[21] > 0 && (p.overPulse -= dt) <= 0) {
-          p.overPulse = 1.2;
+          p.overPulse = p.mods[21] >= 4 ? 0.6 : 1.2;
           this.shockwave(p.x, p.y, 250, ACCENT, 3, 0.36);
           for (const e of this.foes) {
             if (e.h > 0 && dist(p, e) < 250) this.damage(e, 55 + p.mods[21] * 22, p, false, ACCENT, true);
@@ -1032,10 +1111,15 @@ class CoopRoom {
       if (p.bladeFlare > 0) p.bladeFlare = max(0, p.bladeFlare - dt * 1.4);
 
       for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay', 'pdCd', 'frostCd']) p[k] -= dt;
+      if (p.mods[5] >= 4) {
+        if (p.cd > 0) p.cd -= dt * 0.22;
+        if (p.overTimer <= 0 && p.over < 100) p.over = min(100, p.over + dt * 1.4);
+      }
       p.aim = p.input.aim;
 
       if (p.maxSh > 0 && p.shDelay <= 0 && p.sh < p.maxSh) {
-        p.sh = min(p.maxSh, p.sh + 18 * max(1, p.mods[15]) * sh.shieldRegenMult * dt);
+        const capShMult = p.mods[15] >= 4 ? 1.5 : 1;
+        p.sh = min(p.maxSh, p.sh + 18 * max(1, p.mods[15]) * sh.shieldRegenMult * capShMult * dt);
       }
 
       // Titan autonomous Point-Defense Laser (vaporizes up to 6 nearby enemy bullets every 1.25s!)
@@ -1075,42 +1159,66 @@ class CoopRoom {
         this.dropTrail(p, p.x - cos(p.aim) * 10, p.y - sin(p.aim) * 10);
       }
 
-      // Primary weapons
+      // Primary weapons (+ Thermal Beam heat-ramp & refraction, Arc Whip overcharge & Ricochet chain, Capstones)
       const overMult = p.overTimer > 0 ? (1.55 + p.mods[21] * 0.15) : 1;
       const furyMult = p.fury > 0 ? 1.20 : 1;
+      if (wp.id === 'beam' && p.input.held) p.beamHeat = min(1, (p.beamHeat || 0) + dt * 0.55);
+      else p.beamHeat = max(0, (p.beamHeat || 0) - dt * 0.9);
       if (p.input.held && p.fire <= 0) {
         const rawFire = (0.145 / wp.rateMult) / (1.30 ** p.mods[5] * overMult * furyMult);
         p.fire = max(0.045, rawFire);
-        // Smooth diminishing overflow keeps extreme fire-rate weapons balanced in late game
         const rateOverflow = rawFire < 0.045 ? Math.pow(0.045 / rawFire, 0.72) : 1;
         p.volleyNum++;
         const spread = p.mods[0];
-        const dmgMult = (p.overTimer > 0 ? 1.25 : 1) * sh.dmgMult * rateOverflow;
+        const overDmgMult = p.overTimer > 0 ? (p.mods[21] >= 4 ? 1.55 : 1.25) : 1;
+        const dmgMult = overDmgMult * sh.dmgMult * rateOverflow;
         const extraB = sh.extraBarrel;
 
         if (wp.id === 'beam') {
           const count = 1 + spread * 2 + extraB;
           const reach = wp.range + p.mods[1] * 90;
-          const tickDmg = 19 * wp.dmgMult * (0.88 ** spread) * (1 + 0.22 * p.mods[1]) * dmgMult;
+          const heatMult = 1 + (p.beamHeat || 0) * 0.65;
+          const tickDmg = 19 * wp.dmgMult * (0.82 ** spread) * (1 + 0.22 * p.mods[1]) * dmgMult * heatMult;
+          const beamW = 6.5 + (p.beamHeat || 0) * 4.5;
+          const beamCol = (p.beamHeat || 0) > 0.75 ? '#ff9466' : RED;
+          const refractions = p.mods[12] > 0 ? min(3, p.mods[12]) : 0;
           for (let j = 0; j < count; j++) {
             const ang = p.aim + (j - (count - 1) / 2) * 0.14;
             const bx1 = p.x + cos(ang) * 18, by1 = p.y + sin(ang) * 18;
             const bx2 = bx1 + cos(ang) * reach, by2 = by1 + sin(ang) * reach;
-            this.beams.push({ x1: bx1, y1: by1, x2: bx2, y2: by2, w: 6.5, col: RED, l: 0.09, maxL: 0.09 });
+            this.beams.push({ x1: bx1, y1: by1, x2: bx2, y2: by2, w: beamW, col: beamCol, l: 0.09, maxL: 0.09 });
+            let refUsed = 0;
             for (const e of this.foes) {
-              if (e.h > 0 && hitRay(bx1, by1, bx2, by2, e, 8)) {
-                this.damage(e, tickDmg, p, false, RED);
-                if (random() < 0.3) this.burst(e.x, e.y, RED, 3, 95);
+              if (e.h > 0 && hitRay(bx1, by1, bx2, by2, e, 9)) {
+                this.damage(e, tickDmg, p, false, beamCol);
+                if (random() < 0.3) this.burst(e.x, e.y, beamCol, 3, 95);
+                if (refractions > 0 && refUsed < refractions) {
+                  let near = null, bestD = 250;
+                  for (const f of this.foes) {
+                    if (f === e || f.h <= 0) continue;
+                    const dd = dist(e, f);
+                    if (dd < bestD) { bestD = dd; near = f; }
+                  }
+                  if (near) {
+                    refUsed++;
+                    const rCol = this.hasSyn(p, 'prismShatter') ? CYAN : ACCENT;
+                    const rMult = this.hasSyn(p, 'prismShatter') ? 0.78 : 0.55;
+                    this.beams.push({ x1: e.x, y1: e.y, x2: near.x, y2: near.y, w: 3.5, col: rCol, l: 0.08, maxL: 0.08 });
+                    this.damage(near, tickDmg * rMult, p, false, rCol, true);
+                  }
+                }
               }
             }
           }
-          this.sound(p.overTimer > 0 ? 460 : 380, 0.05, 'sawtooth', 0.02, 260);
+          this.sound(p.overTimer > 0 ? 460 : 380 + (p.beamHeat || 0) * 120, 0.05, 'sawtooth', 0.02, 260);
         } else if (wp.id === 'arc') {
-          // Arc Whip: crackling tesla whip that locks targets in aim cone & chains automatically!
+          // Arc Whip: crackling tesla whip that locks targets in aim cone, overcharges single targets, & scales with Split + Ricochet!
           const forks = 1 + spread + extraB;
           const reach = wp.range + p.mods[1] * 55;
-          const arcDmg = 19 * wp.dmgMult * (0.90 ** spread) * (1 + 0.22 * p.mods[1]) * dmgMult;
+          const arcDmg = 19 * wp.dmgMult * (1 + 0.22 * p.mods[1]) * dmgMult;
           const hitSet = new Set();
+          let primaryTarget = null;
+          let extraHits = 0;
           for (let j = 0; j < forks; j++) {
             const wantAng = p.aim + (j - (forks - 1) / 2) * 0.28;
             let best = null, bestScore = 1e9;
@@ -1120,24 +1228,34 @@ class CoopRoom {
               if (d > reach + e.r) continue;
               let diff = abs(atan2(e.y - p.y, e.x - p.x) - wantAng);
               if (diff > pi) diff = tau - diff;
-              if (diff < 0.65) {
+              if (diff < 0.72) {
                 const scVal = d + diff * 220;
                 if (scVal < bestScore) { bestScore = scVal; best = e; }
               }
             }
             if (best) {
+              if (!primaryTarget) primaryTarget = best;
               hitSet.add(best);
               this.boltArc(p.x + cos(wantAng) * 16, p.y + sin(wantAng) * 16, best.x, best.y, '#5cf2ff');
               this.damage(best, arcDmg, p, false, '#5cf2ff', false, wp.critBonus);
-              this.chainLightning(best, arcDmg * 0.68, 2 + p.mods[1] + p.mods[2], hitSet, p);
+              const bounces = 2 + p.mods[1] + p.mods[2] + p.mods[12];
+              const chainRatio = 0.72 + p.mods[12] * 0.06;
+              this.chainLightning(best, arcDmg * chainRatio, bounces, hitSet, p);
+            } else if (primaryTarget && primaryTarget.h > 0) {
+              // Extra Split forks focus-overcharge the primary target (bosses!)
+              extraHits++;
+              this.boltArc(p.x + cos(wantAng) * 16, p.y + sin(wantAng) * 16, primaryTarget.x, primaryTarget.y, CYAN);
+              this.damage(primaryTarget, arcDmg * 0.42, p, false, '#5cf2ff', true, wp.critBonus);
             } else {
               const ex = p.x + cos(wantAng) * reach * 0.72, ey = p.y + sin(wantAng) * reach * 0.72;
               this.boltArc(p.x + cos(wantAng) * 16, p.y + sin(wantAng) * 16, ex, ey, '#5cf2ff');
             }
           }
+          if (extraHits > 0 && primaryTarget && primaryTarget.h > 0) {
+            this.burst(primaryTarget.x, primaryTarget.y, '#5cf2ff', 5, 130);
+          }
           this.sound(p.overTimer > 0 ? 780 : 660, 0.08, 'sawtooth', 0.032, 310);
         } else if (wp.id === 'mortar') {
-          // Nova Mortar: heavy plasma shells that detonate in AoE fireballs
           const count = 1 + spread + extraB;
           const blastR = wp.blastR + p.mods[1] * 18;
           for (let j = 0; j < count; j++) {
@@ -1184,6 +1302,13 @@ class CoopRoom {
           if (wp.id === 'rail') this.sound(760, 0.14, 'sawtooth', 0.045, 210);
           else if (wp.id === 'disc') this.sound(340, 0.11, 'triangle', 0.038, 620);
           else this.sound(p.overTimer > 0 ? 640 : 520, 0.055, 'triangle', 0.028, 220);
+        }
+
+        // Capstone: Nova Barrage (Split Volley Lv.4) — every 3rd volley fires +2 heavy hyper-bolts
+        if (p.mods[0] >= 4 && p.volleyNum % 3 === 0) {
+          for (const off of [-0.16, 0.16]) {
+            this.fireShot(p, p.aim + off, false, dmgMult * 1.3, { speed: 1080, pierce: 1, col: ACCENT, kind: 'rail', rad: 8 });
+          }
         }
 
         // Twin Rearguns
@@ -1632,7 +1757,6 @@ class CoopRoom {
       }
 
       const shoot = (ang, spd, col = RED, r = 6, extra = null) => {
-        if (this.haz.length >= 220) this.haz.shift();
         this.haz.push(Object.assign({ x: e.x, y: e.y, a: ang, v: spd * sc.shotSpdMult, col, r }, extra || {}));
       };
 
@@ -1807,8 +1931,9 @@ class CoopRoom {
         if (b.y < 86 || b.y > 646) { b.a = -b.a; b.y = clamp(b.y, 86, 646); bounced = true; }
         if (bounced) {
           b.bounces--;
-          b.extraDmg *= 1.15;
-          // Vortex Discs clear hit-memory on bounce so they shred bosses & crowds!
+          const ricCap = owner.mods[12] >= 4;
+          b.extraDmg *= ricCap ? 1.30 : 1.15;
+          if (ricCap) b.speed = (b.speed || 840) * 1.20;
           if (b.kind === 'disc') b.seen = [];
           this.burst(b.x, b.y, b.col || CYAN, 4, 95);
           if (this.hasSyn(owner, 'prismShatter') && !b.splitGen) {
@@ -1870,7 +1995,9 @@ class CoopRoom {
                 if (d < bestD) { bestD = d; nextT = f; }
               }
               b.bounces--;
-              b.extraDmg *= 1.15;
+              const ricCap = owner.mods[12] >= 4;
+              b.extraDmg *= ricCap ? 1.30 : 1.15;
+              if (ricCap) b.speed = (b.speed || 840) * 1.20;
               if (b.kind === 'disc') b.seen = [e.id];
               b.a = nextT ? atan2(nextT.y - b.y, nextT.x - b.x) : (b.a + pi + rnd(-0.6, 0.6));
               if (this.hasSyn(owner, 'prismShatter') && !b.splitGen) {
@@ -1940,7 +2067,6 @@ class CoopRoom {
     }
     if (mortarBursts.length) {
       this.haz.push(...mortarBursts);
-      if (this.haz.length > 220) this.haz.splice(0, this.haz.length - 220);
     }
     if (this.beams.length > 36) this.beams.splice(0, this.beams.length - 36);
 
@@ -1989,6 +2115,7 @@ class CoopRoom {
         kills: p.kills,
         dmg: round(p.dmgDealt),
         syn: Array.from(p.unlockedSyn),
+        caps: Array.from(p.unlockedCaps),
         // Only send full mods + draft choices for the owning pilot (or compact mod counts for wingman rendering)
         m11: p.mods[11], m17: p.mods[17], m21: p.mods[21],
         mods: p.slot === forSlot ? p.mods : undefined,
@@ -1997,7 +2124,9 @@ class CoopRoom {
           locked: p.draftLocked,
           choices: p.choices,
           done: p.draftDone,
-          rerolls: p.rerolls
+          rerolls: p.rerolls,
+          banishes: p.banishes,
+          picksLeft: p.draftPicksLeft || 1
         } : undefined,
         dr: p.drones.map(d => [r1(d.x), r1(d.y), r2(d.a), round(d.vx || 0), round(d.vy || 0)]),
         tu: p.turrets.map(t => [r1(t.x), r1(t.y), r2(t.a)])
@@ -2009,14 +2138,34 @@ class CoopRoom {
         e.variant || 0, e.lunge > 0 ? 1 : 0,
         e.id, round(e.vx || 0), round(e.vy || 0), e.elite || 0
       ]),
-      shots: this.shots.map(b => [
-        r1(b.x), r1(b.y), r2(b.a), b.homing ? 1 : 0, b.kind, b.col || '',
-        round(b.curSpd || b.speed || (b.homing ? 540 : 840))
-      ]),
-      haz: this.haz.map(b => [
-        r1(b.x), r1(b.y), r2(b.a), b.r, b.col, b.lance ? 1 : 0, b.chilled > 0 ? 1 : 0,
-        round(b.curSpd || b.v || 200)
-      ]),
+      // Flat packed numeric tuples for shots & haz (~65% smaller than nested JSON arrays!)
+      sp: (() => {
+        const out = new Array(this.shots.length * 5);
+        for (let i = 0; i < this.shots.length; i++) {
+          const b = this.shots[i], j = i * 5;
+          const ki = SHOT_KIND_MAP[b.kind] ?? 0;
+          const ci = PACK_PAL_MAP[(b.col || '').toLowerCase()] ?? 0;
+          out[j] = round(b.x);
+          out[j + 1] = round(b.y);
+          out[j + 2] = round(b.a * 100);
+          out[j + 3] = ki | (b.homing ? 16 : 0) | (ci << 5);
+          out[j + 4] = round(b.curSpd || b.speed || (b.homing ? 540 : 840));
+        }
+        return out;
+      })(),
+      hp: (() => {
+        const out = new Array(this.haz.length * 5);
+        for (let i = 0; i < this.haz.length; i++) {
+          const b = this.haz[i], j = i * 5;
+          const ci = PACK_PAL_MAP[(b.col || RED).toLowerCase()] ?? 3;
+          out[j] = round(b.x);
+          out[j + 1] = round(b.y);
+          out[j + 2] = round(b.a * 100);
+          out[j + 3] = min(63, round((b.r || 6) * 2)) | (b.lance ? 64 : 0) | (b.chilled > 0 ? 128 : 0) | (ci << 8);
+          out[j + 4] = round(b.curSpd || b.v || 200);
+        }
+        return out;
+      })(),
       wells: this.wells.map(w => [r1(w.x), r1(w.y), round(w.r), r2(w.l), r1(w.maxL), w.tethers || []]),
       trails: this.trails.map(tr => [r1(tr.x), r1(tr.y), round(tr.r), r2(tr.l), r1(tr.maxL)]),
       mines: this.mines.map(m => [r1(m.x), r1(m.y), m.arm <= 0 ? 1 : 0]),
@@ -2028,7 +2177,7 @@ class CoopRoom {
   }
 }
 
-const exported = { CoopRoom, WEAPONS, SHIPS, SYNERGIES, CAPS };
+const exported = { CoopRoom, WEAPONS, SHIPS, SYNERGIES, CAPSTONES, CAPS, SHOT_KINDS, PACK_PAL };
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = exported;
 }

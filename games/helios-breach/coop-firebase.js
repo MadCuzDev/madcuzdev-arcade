@@ -518,6 +518,9 @@
         } else if (msg.a === 'reroll') {
           room.rerollDraft(slot);
           this._broadcastRoom(true);
+        } else if (msg.a === 'banish') {
+          room.banishDraft(slot, Number.isInteger(msg.i) ? msg.i : -1);
+          this._broadcastRoom(true);
         } else if (msg.a === 'start') {
           if (slot === room.hostSlot && (room.mode === 'lobby' || room.mode === 'over')) {
             room.startRun();
