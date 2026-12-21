@@ -755,7 +755,8 @@
       { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: accent },
       { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: emerald },
       { id: 'thundercrest', a: 6, b: 2, name: 'THUNDERCREST', desc: 'Dashing unleashes a 5-way chain-lightning shock storm', col: '#5cf2ff' },
-      { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: cyan }
+      { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: cyan },
+      { id: 'eclipsePyre', a: 24, b: 25, name: 'ECLIPSE PYRE', desc: 'RF expands +35% w/ -50% self-burn; Null Ray siphons & erupts 110px pyres', col: '#ff66b2' }
     ];
 
     // Lv. 4 Mastery Capstone Evolutions (rewards focused deep builds!)
@@ -1152,6 +1153,10 @@
       solarFortress: {
         detail: 'While your Energy Shield is active, Cryo Halo expands by +35%, deepens its enemy slow, and emits a damaging frost nova across the entire field every 1.1s.',
         stats: [['Halo Expansion', '+35% radius while shielded'], ['Frost Nova', 'Every 1.1s across full halo'], ['Nova Damage', '34 + 18×Cryo + 12×Aegis'], ['Best Pairing', 'Aegis Prism or Titan hull']]
+      },
+      eclipsePyre: {
+        detail: 'Expands Righteous Fire by +35% into a magenta-solar inferno while cutting its self-burn in half. Every 620px Null Ray hit siphons +2.5 Shield/Hull and detonates a 110px Eclipse Pyre blast dealing your full RF per-second burn.',
+        stats: [['Aura Expansion', '+35% RF radius (up to 315px)'], ['Self-Burn Cut', '-50% drain + 2.5 SH/HP on ray hit'], ['Pyre Blast', '110px blast = 100% RF/s burn DPS'], ['Best Pairing', 'Bastion, Aegis Prism & Solar Siphon']]
       }
     };
 
@@ -3114,7 +3119,7 @@
         }
       }
 
-      // Null Core passive long-range Null Ray emitter (620px auto-lock steady backup damage!)
+      // Null Core passive long-range Null Ray emitter (620px auto-lock steady backup damage + ECLIPSE PYRE blasts!)
       if (mods[24] > 0 && p.nullCd <= 0 && foes.length) {
         let best = null, bestD2 = 620 * 620;
         for (const e of foes) {
@@ -3124,11 +3129,30 @@
         }
         if (best) {
           p.nullCd = 0.48 / ((1 + mods[5] * .14) * (overTimer > 0 ? 1.35 : 1) * furyMult);
+          const epActive = hasSyn('eclipsePyre');
+          const rayCol = epActive ? '#ff66b2' : '#e879f9';
           const nullDmg = (22 + wave * 1.8) * (1 + .22 * mods[1]);
-          beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: 4.6, col: '#e879f9', l: .12, maxL: .12 });
-          damage(best, nullDmg, false, '#e879f9');
-          burst(best.x, best.y, '#e879f9', 4, 105);
+          beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: epActive ? 6.0 : 4.6, col: rayCol, l: .13, maxL: .13 });
+          damage(best, nullDmg, false, rayCol);
+          burst(best.x, best.y, rayCol, 4, 105);
           sound(690, .06, 'sine', .022, 420);
+          if (epActive) {
+            // Siphon +2.5 Shield or Hull on every Null Ray strike
+            if (p.maxSh > 0 && p.sh < p.maxSh) p.sh = min(p.maxSh, p.sh + 2.5);
+            else p.h = min(p.max, p.h + 2.5);
+            // Detonate a 110px Eclipse Pyre blast dealing 100% of RF per-second burn DPS
+            if (p.sh > 0 || p.h > 1.01) {
+              const rfLv = max(1, mods[25]);
+              const pyreDmg = (10 + rfLv * 7 + (p.max + p.maxSh) * (0.045 + 0.022 * rfLv)) * 6 * (overTimer > 0 ? 1.25 : 1);
+              if (rings.length < 28) shockwave(best.x, best.y, 110, '#ff66b2', 2.6, .28, false);
+              burst(best.x, best.y, '#ff6d28', 10, 175);
+              for (const f of foes) {
+                if (f.h <= 0) continue;
+                const lim = 110 + f.r;
+                if (dist2(best, f) < lim * lim) damage(f, pyreDmg, false, '#ff66b2', true);
+              }
+            }
+          }
         }
       }
 
@@ -3292,13 +3316,14 @@
         }
       }
 
-      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield!)
+      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield; ECLIPSE PYRE = +35% radius & -50% self-burn!)
       if (mods[25] > 0) {
         const rfLv = mods[25];
+        const epActive = hasSyn('eclipsePyre');
         const rfActive = p.sh > 0 || p.h > 1.01;
         if (rfActive) {
           // Self-burn drains Shield first (without resetting shDelay so shield regen can sustain RF!), then Hull down to 1 HP
-          const selfBurn = (5.5 + rfLv * 2.5) * dt;
+          const selfBurn = (5.5 + rfLv * 2.5) * (epActive ? 0.5 : 1) * dt;
           if (p.sh > 0) {
             const shDrain = min(p.sh, selfBurn);
             p.sh -= shDrain;
@@ -3311,15 +3336,16 @@
           p.rfTick = (p.rfTick || 0) - dt;
           if (p.rfTick <= 0) {
             p.rfTick = 1 / 6;
-            const rfR = 145 + rfLv * 22;
+            const rfR = (145 + rfLv * 22) * (epActive ? 1.35 : 1);
             const poolScale = (p.max + p.maxSh) * (0.045 + 0.022 * rfLv);
             const tickDmg = (10 + rfLv * 7 + poolScale) * (overTimer > 0 ? 1.25 : 1);
+            const burnCol = epActive ? '#ff66b2' : '#ff6d28';
             for (const e of foes) {
               if (e.h <= 0) continue;
               const lim = rfR + e.r;
               if (dist2(p, e) < lim * lim) {
-                damage(e, tickDmg, false, '#ff6d28', true);
-                if (random() < .35) burst(e.x, e.y, '#ff6d28', 2, 85);
+                damage(e, tickDmg, false, burnCol, true);
+                if (random() < .35) burst(e.x, e.y, burnCol, 2, 85);
               }
             }
           }
@@ -4561,20 +4587,22 @@
         drawCryoHalo(coop.wingman.x, coop.wingman.y, coop.wingman.m17, (coop.wingman.syn || []).includes('solarFortress') && coop.wingman.sh > 0, 0.8);
       }
 
-      // Righteous Fire blazing solar ring (batched arc segments — zero setLineDash lag!)
-      const drawRighteousFire = (rx, ry, lvl, active, alphaScale = 1) => {
-        const rfR = 145 + lvl * 22;
+      // Righteous Fire blazing solar ring (batched arc segments — expands +35% in magenta-solar fire with ECLIPSE PYRE!)
+      const drawRighteousFire = (rx, ry, lvl, active, epActive, alphaScale = 1) => {
+        const rfR = (145 + lvl * 22) * (epActive ? 1.35 : 1);
+        const mainCol = epActive ? '#ff66b2' : '#ff6d28';
+        const fillCol = epActive ? '#e879f918' : '#ff591c18';
         c.save();
         c.globalAlpha = alphaScale * (active ? 1 : 0.28);
-        dot(rx, ry, rfR, active ? '#ff591c18' : '#ff591c08');
+        dot(rx, ry, rfR, active ? fillCol : '#ff591c08');
         const pulse = active ? sin(t * 9) * 2.5 : 0;
         const rOut = rfR + pulse;
         // Blazing outer corona ring + segmented solar flame tongues
-        dot(rx, ry, rOut, null, active ? '#ff6d28cc' : '#ff6d2855', active ? 2.6 : 1.2);
+        dot(rx, ry, rOut, null, active ? mainCol + 'cc' : mainCol + '55', active ? (epActive ? 3.0 : 2.6) : 1.2);
         if (active) {
-          const segs = 14;
+          const segs = epActive ? 16 : 14;
           const step = tau / segs;
-          const rot = -t * 0.65;
+          const rot = -t * (epActive ? 0.8 : 0.65);
           c.beginPath();
           for (let i = 0; i < segs; i++) {
             const a0 = rot + i * step;
@@ -4582,7 +4610,7 @@
             c.moveTo(rx + cos(a0) * rSeg, ry + sin(a0) * rSeg);
             c.arc(rx, ry, rSeg, a0, a0 + step * 0.52);
           }
-          paint(null, '#ffd26acc', 2.2);
+          paint(null, epActive ? '#ffbe7acc' : '#ffd26acc', 2.2);
           if (gfxQ >= 45) {
             const rIn = rfR * 0.64;
             c.beginPath();
@@ -4591,17 +4619,17 @@
               c.moveTo(rx + cos(a0) * rIn, ry + sin(a0) * rIn);
               c.arc(rx, ry, rIn, a0, a0 + 0.34);
             }
-            paint(null, '#ff8b3d44', 1.4);
+            paint(null, epActive ? '#e879f955' : '#ff8b3d44', 1.4);
           }
         }
         c.restore();
-        if (active) bRing(rx, ry, rOut, '#ff6d28', 3.4, 0.55 * alphaScale);
+        if (active) bRing(rx, ry, rOut, mainCol, 3.4, 0.55 * alphaScale);
       };
       if (mods[25] > 0 && !coop.myDown) {
-        drawRighteousFire(p.x, p.y, mods[25], p.sh > 0 || p.h > 1.01, 1);
+        drawRighteousFire(p.x, p.y, mods[25], p.sh > 0 || p.h > 1.01, hasSyn('eclipsePyre'), 1);
       }
       if (coop.active && coop.wingman && !coop.wingman.down && coop.wingman.m25 > 0) {
-        drawRighteousFire(coop.wingman.x, coop.wingman.y, coop.wingman.m25, coop.wingman.sh > 0 || coop.wingman.h > 1.01, 0.8);
+        drawRighteousFire(coop.wingman.x, coop.wingman.y, coop.wingman.m25, coop.wingman.sh > 0 || coop.wingman.h > 1.01, (coop.wingman.syn || []).includes('eclipsePyre'), 0.8);
       }
 
       // Volatile Mines
@@ -5808,8 +5836,7 @@
           targets.forEach((tg, i) => drawZigzag(shipX, cy, tg.x, tg.y, '#5cf2ff', i * 3));
           c.globalAlpha = 1;
         }
-      } else {
-        // solarFortress
+      } else if (synId === 'solarFortress') {
         const cx = x + w * .5;
         const u = (t * .85) % 1;
         const baseR = 54;
@@ -5831,6 +5858,41 @@
           ringPoly(ex, ey, 13, 5, t * .4 + i, '#102438', cyan, 1.7);
           dot(ex, ey, 3.8, cyan);
         }
+      } else {
+        // eclipsePyre (Null Core + Righteous Fire)
+        const sx = x + 150;
+        const tx = x + 490;
+        const u = (t * .92) % 1;
+        // Expanded magenta-solar RF aura around ship
+        glow(sx, cy, 68, '#ff66b228');
+        dot(sx, cy, 58, '#e879f918', '#ff66b2cc', 2.4);
+        dot(sx, cy, 50 + sin(t * 7) * 2, null, '#ffbe7aaa', 1.6);
+        drawShip(sx, cy, 0, .9);
+        // Distant hostile cluster
+        const cluster = [{ x: tx, y: cy }, { x: tx + 52, y: cy - 34 }, { x: tx + 44, y: cy + 36 }];
+        cluster.forEach((tg, i) => {
+          ringPoly(tg.x, tg.y, 14, 4 + (i % 2), t * .6 + i, '#211026', red, 1.7);
+          dot(tg.x, tg.y, 3.8, u > .25 && u < .72 ? '#ff66b2' : white);
+        });
+        // Null Ray firing across arena + 110px Eclipse Pyre eruption
+        if (u > .2 && u < .68) {
+          const alpha = 1 - abs((u - .44) / .24);
+          c.globalAlpha = clamp(alpha);
+          line(sx + 14, cy, tx, cy, '#ff66b288', 7);
+          line(sx + 14, cy, tx, cy, '#ff66b2', 3);
+          line(sx + 14, cy, tx, cy, white, 1.2);
+          tag('+2.5 SH/HP', sx, cy - 64, emerald, 'center', 10);
+          c.globalAlpha = 1;
+        }
+        if (u > .3) {
+          const p0 = clamp((u - .3) / .6);
+          c.globalAlpha = 1 - p0;
+          glow(tx, cy, 24 + p0 * 56, '#ff6d2888');
+          dot(tx, cy, 16 + p0 * 64, null, '#ff66b2', 2.8);
+          dot(tx, cy, 10 + p0 * 44, null, accent, 1.8);
+          c.globalAlpha = 1;
+        }
+        tag('+35% RF RADIUS  ·  -50% SELF-BURN  ·  110px PYRE BLAST', x + w - 16, y + 18, '#ff66b2', 'right', 9.5);
       }
 
       c.restore();

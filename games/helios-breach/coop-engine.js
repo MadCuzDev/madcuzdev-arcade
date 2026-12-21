@@ -40,7 +40,8 @@ const SYNERGIES = [
   { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: ACCENT },
   { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: EMERALD },
   { id: 'thundercrest', a: 6, b: 2, name: 'THUNDERCREST', desc: 'Dashing unleashes a 5-way chain-lightning shock storm', col: '#5cf2ff' },
-  { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN }
+  { id: 'solarFortress', a: 15, b: 17, name: 'SOLAR FORTRESS', desc: 'Active shields expand Cryo Halo +35% & pulse frost novas', col: CYAN },
+  { id: 'eclipsePyre', a: 24, b: 25, name: 'ECLIPSE PYRE', desc: 'RF expands +35% w/ -50% self-burn; Null Ray siphons & erupts 110px pyres', col: '#ff66b2' }
 ];
 
 const CAPSTONES = [
@@ -1413,7 +1414,7 @@ class CoopRoom {
         }
       }
 
-      // Null Core passive 620px auto Null Ray emitter
+      // Null Core passive 620px auto Null Ray emitter (+ ECLIPSE PYRE siphon & 110px blast!)
       if (p.mods[24] > 0 && p.nullCd <= 0 && this.foes.length) {
         let best = null, bestD = 620;
         for (const e of this.foes) {
@@ -1423,11 +1424,26 @@ class CoopRoom {
         }
         if (best) {
           p.nullCd = 0.48 / ((1 + p.mods[5] * 0.14) * (p.overTimer > 0 ? 1.35 : 1) * furyMult);
+          const epActive = this.hasSyn(p, 'eclipsePyre');
+          const rayCol = epActive ? '#ff66b2' : '#e879f9';
           const nullDmg = (22 + this.wave * 1.8) * (1 + 0.22 * p.mods[1]);
-          this.beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: 4.6, col: '#e879f9', l: 0.12, maxL: 0.12 });
-          this.damage(best, nullDmg, p, false, '#e879f9');
-          this.burst(best.x, best.y, '#e879f9', 4, 105);
+          this.beams.push({ x1: p.x, y1: p.y, x2: best.x, y2: best.y, w: epActive ? 6.0 : 4.6, col: rayCol, l: 0.13, maxL: 0.13 });
+          this.damage(best, nullDmg, p, false, rayCol);
+          this.burst(best.x, best.y, rayCol, 4, 105);
           this.sound(690, 0.06, 'sine', 0.022, 420);
+          if (epActive) {
+            if (p.maxSh > 0 && p.sh < p.maxSh) p.sh = min(p.maxSh, p.sh + 2.5);
+            else p.h = min(p.max, p.h + 2.5);
+            if (p.sh > 0 || p.h > 1.01) {
+              const rfLv = max(1, p.mods[25]);
+              const pyreDmg = (10 + rfLv * 7 + (p.max + p.maxSh) * (0.045 + 0.022 * rfLv)) * 6 * (p.overTimer > 0 ? 1.25 : 1);
+              this.shockwave(best.x, best.y, 110, '#ff66b2', 2.6, 0.28);
+              this.burst(best.x, best.y, '#ff6d28', 10, 175);
+              for (const f of this.foes) {
+                if (f.h > 0 && dist(best, f) < 110 + f.r) this.damage(f, pyreDmg, p, false, '#ff66b2', true);
+              }
+            }
+          }
         }
       }
 
@@ -1503,11 +1519,12 @@ class CoopRoom {
         }
       }
 
-      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield!)
+      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield; ECLIPSE PYRE = +35% radius & -50% self-burn!)
       if (p.mods[25] > 0) {
         const rfLv = p.mods[25];
+        const epActive = this.hasSyn(p, 'eclipsePyre');
         if (p.sh > 0 || p.h > 1.01) {
-          const selfBurn = (5.5 + rfLv * 2.5) * dt;
+          const selfBurn = (5.5 + rfLv * 2.5) * (epActive ? 0.5 : 1) * dt;
           if (p.sh > 0) {
             const shDrain = min(p.sh, selfBurn);
             p.sh -= shDrain;
@@ -1519,13 +1536,14 @@ class CoopRoom {
           p.rfTick = (p.rfTick || 0) - dt;
           if (p.rfTick <= 0) {
             p.rfTick = 1 / 6;
-            const rfR = 145 + rfLv * 22;
+            const rfR = (145 + rfLv * 22) * (epActive ? 1.35 : 1);
             const poolScale = (p.max + p.maxSh) * (0.045 + 0.022 * rfLv);
             const tickDmg = (10 + rfLv * 7 + poolScale) * (p.overTimer > 0 ? 1.25 : 1);
+            const burnCol = epActive ? '#ff66b2' : '#ff6d28';
             for (const e of this.foes) {
               if (e.h > 0 && dist(p, e) < rfR + e.r) {
-                this.damage(e, tickDmg, p, false, '#ff6d28', true);
-                if (random() < 0.35) this.burst(e.x, e.y, '#ff6d28', 2, 85);
+                this.damage(e, tickDmg, p, false, burnCol, true);
+                if (random() < 0.35) this.burst(e.x, e.y, burnCol, 2, 85);
               }
             }
           }
