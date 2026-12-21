@@ -303,7 +303,7 @@
       glow(sx - 155, sy - 105, 44, '#ffffffbb');
     });
 
-    // Mod Cards (12 Stackable Mods with PoE-style Synergies!)
+    // Mod Cards (24 Stackable Mods with PoE-style Synergies!)
     const cards = [
       ['Split Volley', '+2 angled bolts per shot', 'Bolts deal 12% less base damage.', accent],
       ['Rail Pierce', 'Pierce +1 extra hostile', 'Gain +22% direct bolt damage.', cyan],
@@ -316,16 +316,36 @@
       ['Seeker Swarm', 'Auto-fire homing solar missiles', '+2 missiles per volley per stack.', accent],
       ['Void Tether', 'Lock a scorching plasma beam', 'Slows nearest foe 45% & melts hull.', violet],
       ['Crit Matrix', '+20% Critical Strike chance', 'Crits deal 2.2x dmg in a gold burst.', accent],
-      ['Orbit Blades', '+2 spinning plasma saws', 'Shreds enemy bullets and flankers.', cyan]
+      ['Orbit Blades', '+2 spinning plasma saws', 'Shreds enemy bullets and flankers.', cyan],
+      ['Prism Ricochet', 'Bolts bounce off walls & foes', '+1 ricochet & +15% dmg per bounce.', cyan],
+      ['Gravity Well', 'Deploy a pulsing singularity', 'Pulls foes inward & crushes packs.', violet],
+      ['Solar Lance', 'Every 5th shot fires a Mega-Beam', 'Pierces full screen for heavy dmg.', accent],
+      ['Aegis Capacitor', '+35 recharging energy shield', 'Emits bullet-clearing EMP on break.', cyan],
+      ['Corona Trail', 'Leave a burning plasma wake', 'Scorches pursuing foes & swarms.', accent],
+      ['Cryo Halo', 'Chilling aura slows foes & shots', 'Foes inside take +28% bonus dmg.', cyan],
+      ['Execution Core', '+25% dmg vs wounded hostiles', 'Auto-executes low-HP non-bosses.', red],
+      ['Phantom Turret', 'Deploy +1 autonomous gun pod', 'Tracks & fires rapid plasma bolts.', emerald],
+      ['Volatile Mines', 'Drop magnetic proximity mines', 'Explode in wide 135px plasma blasts.', red],
+      ['Overdrive Core', '+1.6s Overdrive & pulsing novas', 'Starts every breach +20% Q charged.', accent],
+      ['Vortex Magnet', 'Kills drop magnetic nano-orbs', 'Orbs heal, charge Q & grant Fury.', violet],
+      ['Twin Rearguns', '+2 synchronized rear/flank bolts', 'Covers your flank while kiting.', cyan]
     ];
-    const caps = [4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4];
+    const caps = [
+      4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
+      4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4
+    ];
+    const ENDLESS_MODS = [1, 4, 5, 14];
 
     // Duo-Synergy Evolutions (auto-awaken when both mods are drafted!)
     const SYNERGIES = [
       { id: 'stormSwarm', a: 2, b: 3, name: 'STORM SWARM', desc: 'Slammer drones discharge Chain Arcs on impact', col: cyan },
       { id: 'sunbreaker', a: 1, b: 4, name: 'SUNBREAKER', desc: 'Piercing rails detonate every target they pass through', col: accent },
       { id: 'bladeTempest', a: 6, b: 11, name: 'BLADE TEMPEST', desc: 'Dashing flings Orbit Blades outward in a massive ring', col: violet },
-      { id: 'seekerArc', a: 2, b: 8, name: 'ARC BARRAGE', desc: 'Seeker missiles split into lightning arcs on hit', col: cyan }
+      { id: 'seekerArc', a: 2, b: 8, name: 'ARC BARRAGE', desc: 'Seeker missiles split into lightning arcs on hit', col: cyan },
+      { id: 'prismShatter', a: 0, b: 12, name: 'PRISM SHATTER', desc: 'Ricocheting bolts split into 2 angled prism shards', col: cyan },
+      { id: 'eventHorizon', a: 9, b: 13, name: 'EVENT HORIZON', desc: 'Gravity Wells tether up to 3 foes & implode on collapse', col: violet },
+      { id: 'cometWake', a: 6, b: 16, name: 'COMET WAKE', desc: 'Dashing detonates all Corona Trail zones in solar bursts', col: accent },
+      { id: 'deadeyeMatrix', a: 10, b: 19, name: 'DEADEYE MATRIX', desc: 'Phantom Turrets fire piercing 2.8x sniper crit beams', col: emerald }
     ];
 
     const CAMPAIGN = 18;
@@ -411,6 +431,78 @@
         detail: 'Surrounds your interceptor with spinning cyan plasma saws that vaporize incoming enemy projectiles and slice flankers.',
         stats: [['Plasma Saws', '+2 per stack (max 8 blades)'], ['Orbit Radius', '62px (217px w/ Blade Tempest)'], ['Slice Damage', '26 + 10/stack (0.24s hit cd)'], ['Max Stacks', '4']],
         tip: 'Destroys enemy bullets on contact (19px radius). Combines with Blink Nova into BLADE TEMPEST.'
+      },
+      {
+        role: 'Ricochet', endless: false,
+        detail: 'Primary bolts rebound off arena edges and ricochet toward nearby hostiles after exhausting pierce, gaining power on every bounce.',
+        stats: [['Ricochets', '+1 bounce per stack (max 4)'], ['Bounce Damage', '+15% multiplicative per bounce'], ['Seek / Lifespan', '320px snap  ·  +0.35s/bounce'], ['Max Stacks', '4']],
+        tip: 'Turns tight corners into crossfire traps. Combines with Split Volley into PRISM SHATTER.'
+      },
+      {
+        role: 'Control', endless: false,
+        detail: 'Periodically deploys a collapsing violet singularity that drags surrounding hostiles inward and crushes them in rhythmic pulses.',
+        stats: [['Pull Radius', '185px + 20px per stack'], ['Crush Damage', '16 + 10/stack every 0.35s'], ['Cadence / Life', '4.4s base cd  ·  3.2s active'], ['Max Stacks', '4']],
+        tip: 'Clumps packs tightly for Supernova and Solar Lance. Combines with Void Tether into EVENT HORIZON.'
+      },
+      {
+        role: 'Beam', endless: true,
+        detail: 'Charges your core with every primary volley—every 5th shot unleashes a full-screen piercing golden Solar Lance.',
+        stats: [['Trigger', 'Every 5th primary volley'], ['Beam Damage', '(2.6 + 0.6×stacks) × bolt dmg'], ['Width / Reach', '14 + 3×stacks px · full screen'], ['Soft Cap', '5 (Uncapped in Endless)']],
+        tip: 'Scales with Rail Pierce, Overclock cadence, and Crit Matrix; stays infinitely stackable in Endless.'
+      },
+      {
+        role: 'Shield', endless: false,
+        detail: 'Equips an auto-recharging cyan energy barrier that absorbs incoming damage and unleashes a bullet-clearing EMP shockwave when broken.',
+        stats: [['Shield Pool', '+35 max shield per stack'], ['Recharge', '18/s × stacks after 4.2s safe'], ['Break EMP', '165px clear · 45 dmg/stack'], ['Max Stacks', '4']],
+        tip: 'Provides full shield-gating on break—huge safety net against Lancer snipers and Warden spirals.'
+      },
+      {
+        role: 'Hazard', endless: false,
+        detail: 'Vents superheated solar plasma behind your thrusters, leaving glowing ember pools that scorch pursuing packs.',
+        stats: [['Zone Radius', '36px + 5px per stack'], ['Burn DPS', '6 ticks/s · (12 + 7×stacks) dmg'], ['Persistence', '2.1s + 0.35s per stack'], ['Max Stacks', '5']],
+        tip: 'Kite swarms through your wake for effortless clear. Combines with Blink Nova into COMET WAKE.'
+      },
+      {
+        role: 'Control', endless: false,
+        detail: 'Projects a cryogenic field around your hull that chills hostiles, slows incoming enemy bullets by 35%, and amplifies damage taken.',
+        stats: [['Aura Radius', '165px + 22px per stack'], ['Damage Amp', '+(18 + 10×stacks)% vs chilled'], ['Bullet Slow', '-35% hostile shot speed inside'], ['Max Stacks', '4']],
+        tip: 'Pairs naturally with Orbit Blades, Void Tether, and Blink Nova for aggressive close-quarters play.'
+      },
+      {
+        role: 'Finisher', endless: false,
+        detail: 'Amplifies damage against wounded targets below 50% hull and instantly executes weakened non-boss hostiles in a crimson burst.',
+        stats: [['Wounded Bonus', '+25% dmg/stack (<50% HP)'], ['Execute Mark', '10% + 5%/stack HP (max 30%)'], ['Boss Behavior', 'Full +25%/stack wounded bonus'], ['Max Stacks', '4']],
+        tip: 'Accelerated kills trigger Supernova, Solar Siphon, and Vortex Magnet chains far earlier.'
+      },
+      {
+        role: 'Turret', endless: false,
+        detail: 'Deploys autonomous emerald gun pods that trail in formation and rapidly fire aimed plasma bolts at the closest threat.',
+        stats: [['Active Pods', '+1 turret pod per stack (max 4)'], ['Pod Damage', '22 + 8/stack per shot'], ['Fire Cadence', '0.42s base (faster w/ Overclock)'], ['Max Stacks', '4']],
+        tip: 'Provides steady single-target DPS while dodging. Combines with Crit Matrix into DEADEYE MATRIX.'
+      },
+      {
+        role: 'Ordnance', endless: false,
+        detail: 'Periodically seeds armed proximity mines across the arena that magnetize onto nearby hostiles and detonate in wide blasts.',
+        stats: [['Blast Radius', '135px + 12px per stack'], ['Blast Damage', '75 + 28/stack per mine'], ['Cap / Cadence', '4 + 2×stacks max · 1.7s base'], ['Max Stacks', '5']],
+        tip: 'Dominates Swarm Surge waves and shreds Hydra Foundry minions before they can close in.'
+      },
+      {
+        role: 'Overdrive', endless: false,
+        detail: 'Supercharges Solar Overdrive with longer duration, stronger hyper-fire, periodic solar shockwaves, and wave-start Q charge.',
+        stats: [['Duration', '+1.6s Overdrive per stack'], ['Wave Start Q', '+20% Overdrive charge/stack'], ['Hyper Bonus', '+15% extra fire-rate mult/stack'], ['Pulse Nova', '250px burst every 1.2s active']],
+        tip: 'Combines explosively with Solar Siphon and Vortex Magnet for near-continuous Overdrive uptime.'
+      },
+      {
+        role: 'Sustain', endless: false,
+        detail: 'Slain hostiles drop glowing nano-orbs that magnetize to your ship, restoring hull, charging Overdrive, and igniting a Fury speed boost.',
+        stats: [['Pull Radius', '220px + 40px per stack'], ['Orb Yield', '+(3 + 1.5×stacks) hull · +3.5% Q'], ['Fury Buff', '+20% fire rate for 2.4s on pickup'], ['Max Stacks', '4']],
+        tip: 'Boss kills burst 3 orbs at once; over-healing overflows cleanly into Aegis Capacitor shields.'
+      },
+      {
+        role: 'Primary', endless: false,
+        detail: 'Mounts synchronized aft and flank emitters that fire extra bolts behind your ship on every primary volley.',
+        stats: [['Rear Bolts', '+2 synchronized bolts per stack'], ['Bolt Scaling', 'Full Pierce, Ricochet & Crit'], ['Coverage', 'Rear & diagonal flank arcs'], ['Max Stacks', '4']],
+        tip: 'Deletes pursuing Darts while you focus fire on Wardens—inherits Prism Ricochet and Sunbreaker.'
       }
     ];
 
@@ -430,6 +522,22 @@
       seekerArc: {
         detail: 'Every homing Seeker missile splits into high-voltage Chain Arc lightning upon striking its target.',
         stats: [['Arc Damage', '75% of missile impact dmg'], ['Bounce Count', '2 + Chain Arc stacks'], ['Trigger Rate', '100% on every missile hit'], ['Best Pairing', 'Overclock + Rail Pierce']]
+      },
+      prismShatter: {
+        detail: 'Every time a primary bolt ricochets off an arena wall or hostile, it fractures into 2 angled cyan prism shards.',
+        stats: [['Shard Split', '2 shards per ricochet bounce'], ['Shard Damage', '68% of parent bounce damage'], ['Angle Spread', '±0.28 rad twin fork'], ['Best Pairing', 'Twin Rearguns + Rail Pierce']]
+      },
+      eventHorizon: {
+        detail: 'Active Gravity Wells project Void Tether beams to up to 3 trapped hostiles simultaneously and implode when collapsing.',
+        stats: [['Well Tethers', 'Up to 3 beams per Gravity Well'], ['Beam Tick', '10/s · (8 + 5×Void stacks) dmg'], ['Collapse Blast', '145px violet implosion wave'], ['Crowd Control', 'Locks & slows entire packs']]
+      },
+      cometWake: {
+        detail: 'Phase Dashing lays a blazing comet trail and detonates every active Corona Trail ember zone in cascading solar blasts.',
+        stats: [['Blast Radius', '95px per ignited trail ember'], ['Blast Damage', '65 + 25×Corona stacks each'], ['Dash Trail', '+3 instant embers on dash'], ['Best Pairing', 'High Blink Nova cooldown cut']]
+      },
+      deadeyeMatrix: {
+        detail: 'Phantom Turrets upgrade into emerald sniper arrays firing piercing laser beams with +35% bonus crit chance and 2.8× crits.',
+        stats: [['Bonus Crit', '+35% crit chance on pods'], ['Crit Mult', '2.8× critical beam damage'], ['Beam Pierce', 'Hits all foes along beam line'], ['Best Pairing', 'Overclock + Execution Core']]
       }
     };
 
@@ -493,6 +601,7 @@
 
     // Gameplay state
     let p, foes, shots, haz, drones, mods, unlockedSyn;
+    let wells, trails, mines, orbs, turrets, beams;
     let wave, remain, spawn, score, choices, combo, chainTime, aim, clock;
     let endless, total, sector, variant, rule;
     let overTimer = 0, bladeFlare = 0;
@@ -500,6 +609,7 @@
     // Codex UI state
     let codexReturnMode = 'title';
     let codexTab = 0; // 0 Mods, 1 Synergies, 2 Hostiles, 3 Systems
+    let codexModPage = 0; // 0 (1..12), 1 (13..24)
     let codexModIdx = 0;
     let codexSynIdx = 0;
     let codexFoeIdx = 0;
@@ -508,7 +618,7 @@
       if (mode !== 'codex') codexReturnMode = mode;
       if (tab !== undefined) codexTab = tab;
       if (idx !== undefined) {
-        if (codexTab === 0) codexModIdx = idx;
+        if (codexTab === 0) { codexModIdx = idx; codexModPage = floor(idx / 12); }
         else if (codexTab === 1) codexSynIdx = idx;
         else if (codexTab === 2) codexFoeIdx = idx;
       }
@@ -553,6 +663,24 @@
           phase: rnd(0, tau)
         });
       }
+      const tTarget = mods[19];
+      while (turrets.length < tTarget) {
+        const idx = turrets.length;
+        turrets.push({
+          x: p.x + cos(idx * 1.6) * 78,
+          y: p.y + sin(idx * 1.6) * 78,
+          vx: 0, vy: 0,
+          a: 0,
+          cd: rnd(.1, .4),
+          phase: idx * (tau / max(1, tTarget))
+        });
+      }
+    }
+
+    function hitRay(x1, y1, x2, y2, e, pad = 10) {
+      const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy || 1;
+      const u = clamp(((e.x - x1) * dx + (e.y - y1) * dy) / len2, 0, 1);
+      return hypot(e.x - (x1 + dx * u), e.y - (y1 + dy * u)) <= e.r + pad;
     }
 
     function change(m) {
@@ -564,10 +692,14 @@
       p = {
         x: 640, y: 360, vx: 0, vy: 0,
         h: 110, max: 110,
+        sh: 0, maxSh: 0, shDelay: 0,
         cd: 0, inv: 1.2, dash: 0, fire: 0, seek: 1,
+        wellCd: 1.2, mineCd: 1.4, trailCd: 0,
+        volleyNum: 0, fury: 0, overPulse: 0,
         over: 0 // 0..100 Q overdrive meter
       };
       foes = []; shots = []; haz = []; drones = [];
+      wells = []; trails = []; mines = []; orbs = []; turrets = []; beams = [];
       fx = []; rings = []; arcs = []; floaters = [];
       wave = score = combo = chainTime = clock = aim = 0;
       overTimer = 0; bladeFlare = 0;
@@ -596,6 +728,10 @@
       rule = f.rule;
       total = remain = f.count;
       spawn = .55;
+      if (mods[21] > 0 && overTimer <= 0) {
+        p.over = min(100, p.over + mods[21] * 20);
+      }
+      if (p.maxSh > 0) p.sh = p.maxSh;
       save('deep', max(wave, read('deep')));
       syncDrones();
       change('play');
@@ -604,9 +740,20 @@
     }
 
     function refit() {
-      let pool = mods.map((_, i) => i).filter(i => mods[i] < caps[i] || [1, 4, 5].includes(i));
-      // Slight bias toward completing an available synergy to create exciting PoE moments
+      let pool = mods.map((_, i) => i).filter(i => mods[i] < caps[i] || ENDLESS_MODS.includes(i));
       choices = [];
+      // Gentle bias (~38%) on slot 1 toward completing an un-awakened Synergy when holding half
+      const synPartners = [];
+      for (const s of SYNERGIES) {
+        if (unlockedSyn.has(s.id)) continue;
+        if (mods[s.a] > 0 && mods[s.b] === 0 && pool.includes(s.b)) synPartners.push(s.b);
+        if (mods[s.b] > 0 && mods[s.a] === 0 && pool.includes(s.a)) synPartners.push(s.a);
+      }
+      if (synPartners.length && random() < .38) {
+        const picked = pick(synPartners);
+        choices.push(picked);
+        pool = pool.filter(id => id !== picked);
+      }
       while (choices.length < 3 && pool.length) {
         const idx = floor(random() * pool.length);
         choices.push(pool.splice(idx, 1)[0]);
@@ -622,6 +769,7 @@
       mods[k]++;
       markBit('seen_mods', k);
       if (k === 7) p.max += 25;
+      if (k === 15) { p.maxSh += 35; p.sh = min(p.maxSh, p.sh + 35); }
       p.h = min(p.max, p.h + 30);
       p.inv = 1.2;
       p.cd = 0;
@@ -631,11 +779,24 @@
       next();
     }
 
+    function dropTrail(x, y, extraLife = 0) {
+      trails.push({
+        x, y,
+        r: 36 + mods[16] * 5,
+        l: 2.1 + mods[16] * .35 + extraLife,
+        maxL: 2.1 + mods[16] * .35 + extraLife,
+        tick: 0,
+        dmg: 12 + mods[16] * 7
+      });
+      if (trails.length > 26) trails.shift();
+    }
+
     function dash() {
       if (p.cd > 0) return;
       const x = +!!keys.KeyD - +!!keys.KeyA;
       const y = +!!keys.KeyS - +!!keys.KeyW;
       const a = x || y ? atan2(y, x) : aim;
+      const ox = p.x, oy = p.y;
       p.vx = cos(a) * 980;
       p.vy = sin(a) * 980;
       p.dash = .17;
@@ -647,6 +808,25 @@
         for (const e of foes) if (e.h > 0 && dist(p, e) < 220) damage(e, 75 * mods[6], false, violet);
         burst(p.x, p.y, violet, 26, 260);
       }
+      if (mods[16] > 0) {
+        for (let k = 0; k < 3; k++) {
+          dropTrail(ox + cos(a) * k * 34, oy + sin(a) * k * 34, .4);
+        }
+      }
+      if (hasSyn('cometWake') && trails.length) {
+        const blastDmg = 65 + mods[16] * 25;
+        for (const tr of trails) {
+          shockwave(tr.x, tr.y, 95, accent, 2.6, .3);
+          burst(tr.x, tr.y, accent, 10, 170);
+          for (const e of foes) {
+            if (e.h > 0 && hypot(e.x - tr.x, e.y - tr.y) < 95 + e.r) {
+              damage(e, blastDmg, false, accent, true);
+            }
+          }
+        }
+        trails = [];
+        sound(260, .24, 'sawtooth', .05, 80);
+      }
       if (hasSyn('bladeTempest') && mods[11] > 0) {
         bladeFlare = 1.15;
         sound(360, .26, 'triangle', .05, 780);
@@ -656,7 +836,8 @@
     function triggerOverdrive() {
       if (p.over < 100 || overTimer > 0) return;
       p.over = 0;
-      overTimer = 4.6;
+      overTimer = 4.6 + mods[21] * 1.6;
+      p.overPulse = 1.2;
       p.inv = max(p.inv, 1.0);
       shake = 12;
       hitStop = .045;
@@ -693,10 +874,16 @@
       sound(760, .09, 'sawtooth', .03, 320);
     }
 
-    function damage(e, rawDmg, forceCrit = false, col = accent, fromChain = false) {
+    function damage(e, rawDmg, forceCrit = false, col = accent, fromChain = false, critBonus = 0, critMultOverride = 0) {
       if (e.h <= 0) return;
-      const isCrit = forceCrit || (mods[10] > 0 && random() < min(.85, mods[10] * .20));
-      let d = rawDmg * (isCrit ? 2.2 : 1);
+      // Cryo Halo vulnerability amp
+      if (e.vuln > 0 && mods[17] > 0) rawDmg *= (1.18 + .10 * mods[17]);
+      // Execution Core wounded bonus (<50% HP)
+      if (mods[18] > 0 && e.h < e.max * .5) rawDmg *= (1 + .25 * mods[18]);
+
+      const critChance = min(.95, mods[10] * .20 + critBonus);
+      const isCrit = forceCrit || (critChance > 0 && random() < critChance);
+      let d = rawDmg * (isCrit ? (critMultOverride || 2.2) : 1);
       // Aegis shield absorbs first if enemy has shield
       if (e.sh > 0) {
         const absorb = min(e.sh, d);
@@ -710,14 +897,22 @@
       }
       e.h -= d;
       e.flash = .075;
-      if (isCrit) {
-        popText(e.x, e.y, round(d) + '!', accent, 16);
-        burst(e.x, e.y, accent, 7, 150);
+
+      // Execution Core threshold auto-execute on non-bosses
+      let executed = false;
+      if (!e.boss && e.h > 0 && mods[18] > 0 && e.h / e.max <= min(.30, .10 + .05 * mods[18])) {
+        e.h = 0;
+        executed = true;
+        popText(e.x, e.y - 6, 'EXEC!', red, 15);
+        burst(e.x, e.y, red, 12, 185);
+      } else if (isCrit) {
+        popText(e.x, e.y, round(d) + '!', critMultOverride > 2.2 ? emerald : accent, 16);
+        burst(e.x, e.y, critMultOverride > 2.2 ? emerald : accent, 7, 150);
       } else if (d >= 32) {
         popText(e.x, e.y, round(d), col === cyan ? cyan : '#eef4ff', 13);
       }
 
-      if (!fromChain && mods[2] > 0 && random() < .55) {
+      if (!fromChain && !executed && mods[2] > 0 && random() < .55) {
         chainLightning(e, d * (.42 + .12 * mods[2]), 1 + mods[2], new Set([e]));
       }
 
@@ -741,6 +936,15 @@
         p.over = min(100, p.over + (e.boss ? 40 : 4.2) * (1 + mods[7] * .30));
       }
 
+      // Vortex Magnet nano-orb drops
+      if (mods[22] > 0) {
+        const drops = e.boss ? 3 : 1;
+        for (let k = 0; k < drops; k++) {
+          const oa = rnd(0, tau), os = rnd(40, 120);
+          orbs.push({ x: e.x, y: e.y, vx: cos(oa) * os, vy: sin(oa) * os, l: 7.5 });
+        }
+      }
+
       // Splitter spawns 2 fast shards on death unless killed by Supernova
       if (e.type === 3 && !e.mini) {
         for (let k = -1; k <= 1; k += 2) {
@@ -748,7 +952,7 @@
             x: e.x + k * 14, y: e.y + rnd(-10, 10),
             h: max(18, e.max * .32), max: max(18, e.max * .32),
             sh: 0, maxSh: 0, type: 0, boss: false, mini: true,
-            r: 11, col: '#ff85b3', volley: 0, cd: 1.5, flash: .1, slow: 0, age: .4, a: 0, aimLock: 0
+            r: 11, col: '#ff85b3', volley: 0, cd: 1.5, flash: .1, slow: 0, vuln: 0, age: .4, a: 0, aimLock: 0
           });
         }
       }
@@ -768,7 +972,39 @@
 
     function hitPilot(d) {
       if (p.inv > 0) return;
-      p.h -= round(d * (1 + .05 * sector + .025 * max(0, wave - CAMPAIGN)));
+      const dmg = round(d * (1 + .05 * sector + .025 * max(0, wave - CAMPAIGN)));
+      p.shDelay = 4.2;
+      if (p.sh > 0) {
+        p.sh -= dmg;
+        if (p.sh > 0) {
+          p.inv = .45;
+          shake = 5;
+          burst(p.x, p.y, cyan, 14, 170);
+          shockwave(p.x, p.y, 48, cyan, 2);
+          sound(340, .14, 'triangle', .05, 190);
+          return;
+        }
+        // Shield-gate EMP break!
+        p.sh = 0;
+        p.inv = .7;
+        shake = 10;
+        hitStop = .03;
+        shockwave(p.x, p.y, 165, cyan, 3.6, .38);
+        burst(p.x, p.y, cyan, 32, 260);
+        sound(230, .3, 'sawtooth', .07, 70);
+        haz = haz.filter(b => {
+          if (dist(p, b) < 165) { burst(b.x, b.y, cyan, 3, 90); return false; }
+          return true;
+        });
+        for (const e of foes) {
+          if (e.h > 0 && dist(p, e) < 165) {
+            e.slow = max(e.slow, 1.0);
+            damage(e, 45 * mods[15], false, cyan, true);
+          }
+        }
+        return;
+      }
+      p.h -= dmg;
       p.inv = .75;
       shake = 9;
       hitStop = .035;
@@ -808,19 +1044,24 @@
         type, boss, mini: false,
         r: rads[type], col: cols[type],
         volley: 0, cd: boss ? 1.3 : rnd(1.0, 1.8),
-        flash: 0, slow: 0, age: 0, a: 0, aimLock: 0, lockAngle: 0
+        flash: 0, slow: 0, vuln: 0, age: 0, a: 0, aimLock: 0, lockAngle: 0
       });
       remain--;
     }
 
-    function fireShot(a, homing = false, extraDmg = 1) {
+    function fireShot(a, homing = false, extraDmg = 1, opts = null) {
+      const ox = opts && opts.x !== undefined ? opts.x : p.x + cos(a) * 16;
+      const oy = opts && opts.y !== undefined ? opts.y : p.y + sin(a) * 16;
       shots.push({
-        x: p.x + cos(a) * 16,
-        y: p.y + sin(a) * 16,
+        x: ox, y: oy,
         a, homing,
         extraDmg,
         l: homing ? 2.2 : 1.45,
-        seen: []
+        seen: opts && opts.seen ? opts.seen.slice() : [],
+        bounces: opts && opts.bounces !== undefined ? opts.bounces : (homing ? 0 : mods[12]),
+        splitGen: opts && opts.splitGen ? opts.splitGen : 0,
+        col: opts && opts.col ? opts.col : null,
+        flatDmg: opts && opts.flatDmg ? opts.flatDmg : 0
       });
     }
 
@@ -829,11 +1070,27 @@
       clock += dt;
       chainTime -= dt;
       if (chainTime < 0) combo = 0;
-      if (overTimer > 0) overTimer -= dt;
+      if (overTimer > 0) {
+        overTimer -= dt;
+        // Overdrive Core periodic solar pulses
+        if (mods[21] > 0 && (p.overPulse -= dt) <= 0) {
+          p.overPulse = 1.2;
+          shockwave(p.x, p.y, 250, accent, 3, .36);
+          for (const e of foes) {
+            if (e.h > 0 && dist(p, e) < 250) damage(e, 55 + mods[21] * 22, false, accent, true);
+          }
+          sound(320, .14, 'triangle', .04, 540);
+        }
+      }
       if (bladeFlare > 0) bladeFlare = max(0, bladeFlare - dt * 1.4);
 
-      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek']) p[k] -= dt;
+      for (const k of ['cd', 'inv', 'dash', 'fire', 'seek', 'wellCd', 'mineCd', 'trailCd', 'fury', 'shDelay']) p[k] -= dt;
       aim = atan2(my - p.y, mx - p.x);
+
+      // Aegis Capacitor shield regeneration
+      if (p.maxSh > 0 && p.shDelay <= 0 && p.sh < p.maxSh) {
+        p.sh = min(p.maxSh, p.sh + 18 * mods[15] * dt);
+      }
 
       // Movement
       if (p.dash <= 0) {
@@ -849,13 +1106,45 @@
       p.x = clamp(p.x + p.vx * dt, 22, 1258);
       p.y = clamp(p.y + p.vy * dt, 92, 640);
 
-      // Primary weapons
-      const overMult = overTimer > 0 ? 1.55 : 1;
+      // Corona Trail ember drop while flying
+      if (mods[16] > 0 && p.trailCd <= 0 && hypot(p.vx, p.vy) > 48) {
+        p.trailCd = .16;
+        dropTrail(p.x - cos(aim) * 10, p.y - sin(aim) * 10);
+      }
+
+      // Primary weapons (+ Twin Rearguns + Solar Lance every 5th shot)
+      const overMult = overTimer > 0 ? (1.55 + mods[21] * .15) : 1;
+      const furyMult = p.fury > 0 ? 1.20 : 1;
       if ((held || keys.KeyJ) && p.fire <= 0) {
-        p.fire = 0.145 / (1.30 ** mods[5] * overMult);
+        p.fire = 0.145 / (1.30 ** mods[5] * overMult * furyMult);
+        p.volleyNum++;
         const spread = mods[0];
+        const dmgMult = overTimer > 0 ? 1.25 : 1;
         for (let j = -spread; j <= spread; j++) {
-          fireShot(aim + j * 0.135, false, overTimer > 0 ? 1.25 : 1);
+          fireShot(aim + j * 0.135, false, dmgMult);
+        }
+        // Twin Rearguns synchronized rear & flank coverage
+        if (mods[23] > 0) {
+          const rearN = mods[23] * 2;
+          for (let j = 0; j < rearN; j++) {
+            const off = (j - (rearN - 1) / 2) * 0.24;
+            fireShot(aim + pi + off, false, dmgMult * .92);
+          }
+        }
+        // Solar Lance full-screen piercing mega-beam every 5th volley
+        if (mods[14] > 0 && p.volleyNum % 5 === 0) {
+          const x2 = p.x + cos(aim) * 1500, y2 = p.y + sin(aim) * 1500;
+          const bw = 14 + mods[14] * 3;
+          const lanceDmg = 19 * (1 + .22 * mods[1]) * (2.6 + .6 * mods[14]) * dmgMult;
+          beams.push({ x1: p.x + cos(aim) * 20, y1: p.y + sin(aim) * 20, x2, y2, w: bw, col: accent, l: .22, maxL: .22 });
+          shake = max(shake, 4.5);
+          sound(210, .22, 'sawtooth', .055, 680);
+          for (const e of foes) {
+            if (e.h > 0 && hitRay(p.x, p.y, x2, y2, e, bw * .6)) {
+              damage(e, lanceDmg, false, accent);
+              burst(e.x, e.y, accent, 8, 160);
+            }
+          }
         }
         sound(overTimer > 0 ? 620 : 510, .08, 'triangle', .038, 150);
       }
@@ -868,6 +1157,141 @@
           fireShot(aim + rnd(-.85, .85), true, 1);
         }
         sound(390, .1, 'sine', .03, 720);
+      }
+
+      // Gravity Well deployment
+      if (mods[13] > 0 && p.wellCd <= 0 && foes.length) {
+        p.wellCd = 4.4 / (1 + mods[13] * .12);
+        let target = foes[0], bestD = 9999;
+        for (const e of foes) {
+          if (e.h <= 0) continue;
+          const d = dist({ x: mx, y: my }, e);
+          if (d < bestD) { bestD = d; target = e; }
+        }
+        if (target) {
+          wells.push({
+            x: clamp(target.x, 80, W - 80),
+            y: clamp(target.y, 130, 600),
+            r: 185 + mods[13] * 20,
+            l: 3.2, maxL: 3.2, tick: 0,
+            dmg: 16 + mods[13] * 10,
+            tethers: []
+          });
+          shockwave(target.x, target.y, 90, violet, 2.2, .3);
+          sound(145, .28, 'sine', .05, 65);
+        }
+      }
+
+      // Update Gravity Wells (+ EVENT HORIZON synergy)
+      for (const w of wells) {
+        w.l -= dt;
+        w.tick -= dt;
+        w.tethers = [];
+        const doTick = w.tick <= 0;
+        if (doTick) w.tick = .35;
+        const doEhTick = hasSyn('eventHorizon') && floor(clock * 10) !== floor((clock - dt) * 10);
+        const near = [];
+        for (const e of foes) {
+          if (e.h <= 0) continue;
+          const d = hypot(e.x - w.x, e.y - w.y);
+          if (d < w.r) {
+            const pull = (e.boss ? 28 : 135) * dt;
+            const a = atan2(w.y - e.y, w.x - e.x);
+            e.x = clamp(e.x + cos(a) * pull, 22, 1258);
+            e.y = clamp(e.y + sin(a) * pull, 92, 638);
+            e.slow = max(e.slow, .18);
+            if (doTick) damage(e, w.dmg, false, violet, true);
+            near.push({ e, d });
+          }
+        }
+        if (hasSyn('eventHorizon')) {
+          near.sort((a, b) => a.d - b.d);
+          const locked = near.slice(0, 3);
+          for (const item of locked) {
+            w.tethers.push(item.e);
+            if (doEhTick) {
+              damage(item.e, (8 + mods[9] * 5) * overMult, false, violet, true);
+              burst(item.e.x, item.e.y, violet, 2, 70);
+            }
+          }
+          if (w.l <= 0) {
+            shockwave(w.x, w.y, 145, violet, 3.6, .38);
+            burst(w.x, w.y, violet, 24, 230);
+            sound(110, .24, 'sawtooth', .05, 45);
+            for (const e of foes) {
+              if (e.h > 0 && hypot(e.x - w.x, e.y - w.y) < 145 + e.r) {
+                damage(e, 75 + mods[13] * 25 + mods[9] * 20, false, violet, true);
+              }
+            }
+          }
+        }
+      }
+      wells = wells.filter(w => w.l > 0);
+
+      // Update Corona Trail hazard zones
+      for (const tr of trails) {
+        tr.l -= dt;
+        tr.tick -= dt;
+        if (tr.tick <= 0) {
+          tr.tick = .166;
+          for (const e of foes) {
+            if (e.h > 0 && hypot(e.x - tr.x, e.y - tr.y) < tr.r + e.r) {
+              damage(e, tr.dmg, false, accent, true);
+            }
+          }
+        }
+      }
+      trails = trails.filter(tr => tr.l > 0);
+
+      // Volatile Mines deployment & detonation
+      if (mods[20] > 0 && p.mineCd <= 0 && mines.length < 4 + mods[20] * 2) {
+        p.mineCd = 1.7 / (1 + mods[20] * .12);
+        mines.push({
+          x: p.x + rnd(-18, 18), y: p.y + rnd(-18, 18),
+          r: 135 + mods[20] * 12,
+          l: 14, arm: .3,
+          dmg: 75 + mods[20] * 28
+        });
+        sound(260, .09, 'sine', .03, 180);
+      }
+      for (const m of mines) {
+        m.l -= dt;
+        m.arm -= dt;
+        if (m.arm > 0) continue;
+        let target = null, bestD = 98;
+        for (const e of foes) {
+          if (e.h <= 0) continue;
+          const d = hypot(e.x - m.x, e.y - m.y);
+          if (d < bestD) { bestD = d; target = e; }
+        }
+        if (target) {
+          const a = atan2(target.y - m.y, target.x - m.x);
+          m.x += cos(a) * 210 * dt;
+          m.y += sin(a) * 210 * dt;
+          if (hypot(target.x - m.x, target.y - m.y) < target.r + 16) {
+            m.l = 0;
+            shockwave(m.x, m.y, m.r, red, 3.2, .34);
+            burst(m.x, m.y, red, 22, 230);
+            sound(115, .24, 'sawtooth', .06, 38);
+            for (const e of foes) {
+              if (e.h > 0 && hypot(e.x - m.x, e.y - m.y) < m.r + e.r) {
+                damage(e, m.dmg, false, red, true);
+              }
+            }
+          }
+        }
+      }
+      mines = mines.filter(m => m.l > 0);
+
+      // Cryo Halo aura chills foes & slows bullets inside
+      if (mods[17] > 0) {
+        const haloR = 165 + mods[17] * 22;
+        for (const e of foes) {
+          if (e.h > 0 && dist(p, e) < haloR + e.r) {
+            e.slow = max(e.slow, .2);
+            e.vuln = .25;
+          }
+        }
       }
 
       // Void Tether continuous beam to nearest hostile
@@ -952,6 +1376,74 @@
         d.y = clamp(d.y + d.vy * dt, 88, 646);
       }
 
+      // Autonomous Phantom Turret Pods (+ DEADEYE MATRIX sniper beams)
+      for (const tr of turrets) {
+        tr.cd -= dt;
+        const oa = clock * 1.15 + tr.phase;
+        const ox = p.x + cos(oa) * 96;
+        const oy = p.y + sin(oa) * 96;
+        tr.vx += ((ox - tr.x) * 6 - tr.vx) * dt * 6;
+        tr.vy += ((oy - tr.y) * 6 - tr.vy) * dt * 6;
+        tr.x = clamp(tr.x + tr.vx * dt, 24, 1256);
+        tr.y = clamp(tr.y + tr.vy * dt, 94, 636);
+        let target = null, bestD = 580;
+        for (const e of foes) {
+          if (e.h <= 0) continue;
+          const dd = dist(tr, e);
+          if (dd < bestD) { bestD = dd; target = e; }
+        }
+        if (target) {
+          tr.a = atan2(target.y - tr.y, target.x - tr.x);
+          if (tr.cd <= 0) {
+            const podDmg = (22 + mods[19] * 8) * (overTimer > 0 ? 1.25 : 1);
+            if (hasSyn('deadeyeMatrix')) {
+              tr.cd = .52 / (1 + mods[5] * .10);
+              const x2 = tr.x + cos(tr.a) * 920, y2 = tr.y + sin(tr.a) * 920;
+              beams.push({ x1: tr.x, y1: tr.y, x2, y2, w: 6, col: emerald, l: .16, maxL: .16 });
+              sound(680, .08, 'sawtooth', .028, 360);
+              for (const e of foes) {
+                if (e.h > 0 && hitRay(tr.x, tr.y, x2, y2, e, 10)) {
+                  damage(e, podDmg * 1.25, false, emerald, false, .35, 2.8);
+                }
+              }
+            } else {
+              tr.cd = .42 / (1 + mods[5] * .10);
+              fireShot(tr.a, false, 1, { x: tr.x + cos(tr.a) * 12, y: tr.y + sin(tr.a) * 12, bounces: 0, splitGen: 1, col: emerald, flatDmg: podDmg });
+              sound(560, .05, 'triangle', .022, 240);
+            }
+          }
+        }
+      }
+
+      // Vortex Magnet nano-orb pickup
+      if (orbs.length) {
+        const pullR = 220 + mods[22] * 40;
+        for (const o of orbs) {
+          o.l -= dt;
+          const d = dist(p, o);
+          if (d < pullR) {
+            const a = atan2(p.y - o.y, p.x - o.x);
+            o.vx += (cos(a) * 520 - o.vx) * dt * 8;
+            o.vy += (sin(a) * 520 - o.vy) * dt * 8;
+          } else {
+            o.vx *= .94; o.vy *= .94;
+          }
+          o.x = clamp(o.x + o.vx * dt, 22, 1258);
+          o.y = clamp(o.y + o.vy * dt, 92, 640);
+          if (d < 22) {
+            o.l = 0;
+            const heal = 3 + mods[22] * 1.5;
+            if (p.h < p.max) p.h = min(p.max, p.h + heal);
+            else if (p.maxSh > 0) p.sh = min(p.maxSh, p.sh + 2);
+            if (overTimer <= 0) p.over = min(100, p.over + 3.5 * (1 + mods[7] * .30));
+            p.fury = 2.4;
+            burst(p.x, p.y, violet, 5, 90);
+            sound(740, .06, 'sine', .025, 980);
+          }
+        }
+        orbs = orbs.filter(o => o.l > 0);
+      }
+
       // Wave spawning
       if (remain > 0 && (spawn -= dt) <= 0) {
         addEnemy();
@@ -964,6 +1456,7 @@
         e.age += dt;
         e.flash -= dt;
         e.slow -= dt;
+        e.vuln = max(0, (e.vuln || 0) - dt);
         const a = e.a = atan2(p.y - e.y, p.x - e.x);
         const d = dist(p, e);
         if (e.age < .52) continue;
@@ -1029,7 +1522,7 @@
                   x: e.x + k * 42, y: e.y + rnd(-20, 20),
                   h: 35 + wave * 3, max: 35 + wave * 3, sh: 0, maxSh: 0,
                   type: 0, boss: false, mini: true, r: 12, col: violet,
-                  volley: 0, cd: 2, flash: 0, slow: 0, age: .3, a: 0, aimLock: 0
+                  volley: 0, cd: 2, flash: 0, slow: 0, vuln: 0, age: .3, a: 0, aimLock: 0
                 });
               }
             }
@@ -1050,8 +1543,9 @@
         }
       }
 
-      // Player projectiles
+      // Player projectiles (+ Prism Ricochet + PRISM SHATTER)
       const boltSpd = 840 * (1 + mods[5] * .08);
+      const spawned = [];
       for (const b of shots) {
         b.l -= dt;
         if (b.homing) {
@@ -1073,29 +1567,79 @@
         b.x += cos(b.a) * v * dt;
         b.y += sin(b.a) * v * dt;
 
+        // Prism Ricochet off arena walls
+        if (!b.homing && b.bounces > 0) {
+          let wallHit = false;
+          if (b.x <= 22 || b.x >= 1258) {
+            b.x = clamp(b.x, 22, 1258);
+            b.a = pi - b.a;
+            wallHit = true;
+          } else if (b.y <= 92 || b.y >= 640) {
+            b.y = clamp(b.y, 92, 640);
+            b.a = -b.a;
+            wallHit = true;
+          }
+          if (wallHit) {
+            b.bounces--;
+            b.extraDmg *= 1.15;
+            b.l += .35;
+            burst(b.x, b.y, cyan, 4, 95);
+            sound(640, .04, 'sine', .018, 860);
+            if (hasSyn('prismShatter') && !b.splitGen && spawned.length < 48) {
+              for (const off of [-.28, .28]) {
+                spawned.push({ x: b.x, y: b.y, a: b.a + off, homing: false, extraDmg: b.extraDmg * .68, l: .75, seen: b.seen.slice(), bounces: 0, splitGen: 1, col: cyan, flatDmg: 0 });
+              }
+            }
+          }
+        }
+
         for (const e of foes) {
           if (e.h <= 0 || dist(e, b) >= e.r + 7 || b.seen.includes(e)) continue;
-          const baseDmg = (b.homing ? 38 : 19) * (.88 ** mods[0]) * (1 + .22 * mods[1]) * b.extraDmg;
-          damage(e, baseDmg, false, b.homing ? accent : cyan);
+          const baseDmg = b.flatDmg || ((b.homing ? 38 : 19) * (.88 ** mods[0]) * (1 + .22 * mods[1]) * b.extraDmg);
+          damage(e, baseDmg, false, b.col || (b.homing ? accent : cyan));
           b.seen.push(e);
-          burst(b.x, b.y, b.homing ? accent : cyan, 4, 110);
+          burst(b.x, b.y, b.col || (b.homing ? accent : cyan), 4, 110);
 
           if (b.homing && hasSyn('seekerArc')) {
             chainLightning(e, baseDmg * .75, 2 + mods[2], new Set([e]));
           }
-          if (!b.homing && hasSyn('sunbreaker')) {
+          if (!b.homing && !b.flatDmg && hasSyn('sunbreaker')) {
             shockwave(e.x, e.y, 74, accent, 1.8, .22);
             for (const f of foes) if (f !== e && f.h > 0 && dist(e, f) < 76) damage(f, baseDmg * .55, false, accent, true);
           }
 
-          if (b.seen.length > mods[1]) { b.l = 0; break; }
+          if (b.seen.length > (b.flatDmg ? 0 : mods[1])) {
+            if (!b.homing && b.bounces > 0) {
+              b.bounces--;
+              b.extraDmg *= 1.15;
+              b.l += .35;
+              let nextF = null, bestD = 320;
+              for (const f of foes) {
+                if (f.h <= 0 || b.seen.includes(f)) continue;
+                const fd = dist(b, f);
+                if (fd < bestD) { bestD = fd; nextF = f; }
+              }
+              b.a = nextF ? atan2(nextF.y - b.y, nextF.x - b.x) : (b.a + pi + rnd(-.5, .5));
+              if (hasSyn('prismShatter') && !b.splitGen && spawned.length < 48) {
+                for (const off of [-.28, .28]) {
+                  spawned.push({ x: b.x, y: b.y, a: b.a + off, homing: false, extraDmg: b.extraDmg * .68, l: .75, seen: b.seen.slice(), bounces: 0, splitGen: 1, col: cyan, flatDmg: 0 });
+                }
+              }
+            } else {
+              b.l = 0;
+            }
+            break;
+          }
         }
       }
+      if (spawned.length) shots.push(...spawned);
 
-      // Enemy projectiles
+      // Enemy projectiles (slowed inside Cryo Halo)
+      const haloR = mods[17] > 0 ? 165 + mods[17] * 22 : 0;
       for (const b of haz) {
-        b.x += cos(b.a) * b.v * dt;
-        b.y += sin(b.a) * b.v * dt;
+        const bSlow = haloR > 0 && dist(p, b) < haloR ? .65 : 1;
+        b.x += cos(b.a) * b.v * bSlow * dt;
+        b.y += sin(b.a) * b.v * bSlow * dt;
         if (dist(p, b) < 14 + (b.r || 6) * .4) {
           hitPilot(12);
           b.x = -99;
@@ -1110,7 +1654,7 @@
         change('lost');
         sound(110, .6, 'sawtooth', .09, 32);
       } else if (remain <= 0 && !foes.length) {
-        haz = []; shots = [];
+        haz = []; shots = []; wells = []; trails = []; mines = []; orbs = []; beams = [];
         if (wave === CAMPAIGN && !endless) {
           change('won');
           chord([330, 440, 554, 659, 880], .65, 'triangle', .06);
@@ -1143,6 +1687,14 @@
     }
 
     function drawParticles() {
+      for (const bm of beams) {
+        if (mode === 'play') bm.l -= dt;
+        const u = clamp(bm.l / bm.maxL);
+        c.globalAlpha = u;
+        line(bm.x1, bm.y1, bm.x2, bm.y2, bm.col + '55', bm.w * 2.2 * u);
+        line(bm.x1, bm.y1, bm.x2, bm.y2, bm.col, bm.w * u);
+        line(bm.x1, bm.y1, bm.x2, bm.y2, white, max(1.2, bm.w * .35 * u));
+      }
       for (const f of fx) {
         if (mode === 'play') { f.x += f.vx * dt; f.y += f.vy * dt; f.l -= dt; }
         c.globalAlpha = clamp(f.l * 2.8);
@@ -1173,6 +1725,7 @@
         txt(fl.str, fl.x, fl.y, fl.z, fl.col, 'center', 750, true);
       }
       c.globalAlpha = 1;
+      beams = beams.filter(b => b.l > 0);
       fx = fx.filter(f => f.l > 0).slice(-850);
       rings = rings.filter(r => r.l > 0);
       arcs = arcs.filter(a => a.l > 0);
@@ -1200,6 +1753,57 @@
       box(0, 0, W, H, '#03061288');
       for (let i = 0; i < 90; i++) {
         dot((i * 337 + t * 22) % W, (i * 83 + sin(t + i) * 6 + H) % H, .9, i % 4 === 0 ? '#ffb84d66' : '#ffffff55');
+      }
+
+      // Corona Trail ember zones
+      for (const tr of trails) {
+        const u = clamp(tr.l / tr.maxL);
+        c.globalAlpha = u * .75;
+        glow(tr.x, tr.y, tr.r * 1.3, '#ffb84d66');
+        dot(tr.x, tr.y, tr.r * (.6 + .4 * u), '#ff6d2830', accent + '88', 1.2);
+      }
+      c.globalAlpha = 1;
+
+      // Gravity Wells (+ Event Horizon tethers)
+      for (const w of wells) {
+        const u = clamp(w.l / w.maxL);
+        glow(w.x, w.y, w.r * .55, '#c678ff35');
+        dot(w.x, w.y, w.r * (.88 + .08 * sin(t * 9)), '#c678ff0c', '#c678ff44', 1.2);
+        ringPoly(w.x, w.y, 26 + sin(t * 10) * 4, 6, t * 2.2, '#130722', violet, 1.8);
+        dot(w.x, w.y, 9 * u + 4, '#05020c', white, 1.4);
+        if (w.tethers) {
+          for (const e of w.tethers) {
+            if (e.h <= 0) continue;
+            line(w.x, w.y, e.x, e.y, '#c678ff55', 7);
+            line(w.x, w.y, e.x, e.y, violet, 2.4);
+            line(w.x, w.y, e.x, e.y, white, .9);
+          }
+        }
+      }
+
+      // Cryo Halo field
+      if (mods[17] > 0) {
+        const haloR = 165 + mods[17] * 22;
+        glow(p.x, p.y, haloR, '#4ef2ff14');
+        c.save();
+        c.setLineDash([10, 8]);
+        dot(p.x, p.y, haloR, null, '#4ef2ff55', 1.3);
+        c.restore();
+      }
+
+      // Volatile Mines
+      for (const m of mines) {
+        const armed = m.arm <= 0;
+        const pulse = armed ? .5 + .5 * sin(t * 14) : .2;
+        glow(m.x, m.y, 24, armed ? '#ff4b6e55' : '#ffb84d33');
+        ringPoly(m.x, m.y, 10, 4, t * 2, '#240b15', armed ? red : accent, 1.6);
+        dot(m.x, m.y, 3.2 + pulse * 1.5, armed ? white : accent);
+      }
+
+      // Vortex Magnet nano-orbs
+      for (const o of orbs) {
+        glow(o.x, o.y, 14, '#c678ff88');
+        dot(o.x, o.y, 4.2, emerald, white, 1);
       }
 
       // Void Tether beam render
@@ -1239,7 +1843,7 @@
               poly([r * .42, 0, r * 1.16, -r * .3, r * .98, 0, r * 1.16, r * .3], f);
             });
           }
-          dot(0, 0, r * .3, e.slow > 0 ? violet : white);
+          dot(0, 0, r * .3, e.vuln > 0 ? cyan : e.slow > 0 ? violet : white);
         });
       }
 
@@ -1256,6 +1860,16 @@
         local(d.x, d.y, d.a, () => {
           glow(0, 0, 15, hasSyn('stormSwarm') ? '#4ef2ff66' : '#4df5a866');
           poly([11, 0, -7, 6, -4, 0, -7, -6], hasSyn('stormSwarm') ? cyan : emerald, white, .9);
+        });
+      }
+
+      // Autonomous Phantom Turret Pods
+      for (const tr of turrets) {
+        local(tr.x, tr.y, tr.a, () => {
+          glow(0, 0, 18, hasSyn('deadeyeMatrix') ? '#4df5a888' : '#4df5a855');
+          ringPoly(0, 0, 10, 6, 0, '#0f2422', emerald, 1.5);
+          line(4, 0, 15, 0, hasSyn('deadeyeMatrix') ? white : emerald, 2.4);
+          dot(0, 0, 3.2, hasSyn('deadeyeMatrix') ? accent : white);
         });
       }
 
@@ -1276,7 +1890,7 @@
 
       // Shots
       for (const b of shots) {
-        const col = b.homing ? accent : (overTimer > 0 ? accent : cyan);
+        const col = b.col || (b.homing ? accent : (overTimer > 0 ? accent : cyan));
         glow(b.x, b.y, 18, col + '77');
         line(b.x, b.y, b.x - cos(b.a) * 20, b.y - sin(b.a) * 20, col, b.homing ? 4.4 : 3.6);
         dot(b.x, b.y, 2.8, white);
@@ -1291,6 +1905,7 @@
 
       // Player Ship
       drawShip(p.x, p.y, aim, 1);
+      if (p.sh > 0) dot(p.x, p.y, 26, '#4ef2ff12', '#4ef2ff88', 1.4);
       if (p.inv > 0) dot(p.x, p.y, 25, '#4ef2ff18', cyan, 1.5);
       if (overTimer > 0) dot(p.x, p.y, 31 + sin(t * 16) * 3, null, accent, 2);
 
@@ -1300,15 +1915,20 @@
       box(0, 0, W, 66, '#060a18f6');
       line(0, 66, W, 66, '#ffffff14', 1);
 
-      tag('HULL  ' + max(0, round(p.h)) + ' / ' + p.max, 24, 21);
-      bar(24, 39, 172, 8, p.h / p.max, p.h / p.max < .3 ? red : emerald);
+      const hullLbl = p.maxSh > 0
+        ? 'HULL ' + max(0, round(p.h)) + '/' + p.max + ' · SH ' + round(p.sh)
+        : 'HULL  ' + max(0, round(p.h)) + ' / ' + p.max;
+      tag(hullLbl, 24, 21, p.maxSh > 0 && p.sh > 0 ? cyan : mut, 'left', p.maxSh > 0 ? 12 : 14);
+      bar(24, 37, 172, 8, p.h / p.max, p.h / p.max < .3 ? red : emerald);
+      if (p.maxSh > 0) bar(24, 49, 172, 4, p.sh / p.maxSh, cyan);
 
       tag(p.cd <= 0 ? 'DASH READY' : 'RECHARGING', 222, 21, cyan);
       bar(222, 39, 116, 8, 1 - p.cd / (1.65 / (1 + .28 * mods[6])), cyan);
 
+      const overMax = 4.6 + mods[21] * 1.6;
       const overReady = p.over >= 100 || overTimer > 0;
       tag(overTimer > 0 ? 'OVERDRIVE!' : overReady ? 'Q  OVERDRIVE' : 'OVERDRIVE ' + floor(p.over) + '%', 362, 21, overReady ? accent : mut);
-      bar(362, 39, 128, 8, overTimer > 0 ? overTimer / 4.6 : p.over / 100, accent);
+      bar(362, 39, 128, 8, overTimer > 0 ? overTimer / overMax : p.over / 100, accent);
 
       txt(endless ? 'ENDLESS   /   ' + wave : 'BREACH   ' + String(wave).padStart(2, '0') + ' / 18', 640, 33, 21, white, 'center', 800);
       tag(combo ? 'CHAIN ×' + combo : '', 804, 33, accent, 'left', 15);
@@ -1324,10 +1944,14 @@
         equipped.slice(0, 8).forEach(([str, col], i) => {
           tag(str, 24 + (i % 4) * 226, 678 + 23 * floor(i / 4), col, 'left', 13);
         });
+        if (equipped.length > 8) {
+          tag('+' + (equipped.length - 8) + ' MORE  [C]', 932, 701, mut, 'left', 11);
+        }
       }
       if (unlockedSyn.size > 0) {
-        const synList = [...unlockedSyn].map(id => SYNERGIES.find(s => s.id === id).name).join(' · ');
-        tag('★ ' + synList, 1085, 678, accent, 'right', 12);
+        const synArr = [...unlockedSyn].map(id => SYNERGIES.find(s => s.id === id).name);
+        const synList = synArr.length <= 2 ? synArr.join(' · ') : synArr.slice(0, 2).join(' · ') + ' +' + (synArr.length - 2);
+        tag('★ ' + synList, 1110, 678, accent, 'right', 11.5);
       }
       tag((remain + foes.length) + ' HOSTILES', 1254, 690, accent, 'right', 14);
 
@@ -1493,8 +2117,7 @@
           const ex = cx + cos(a) * 185, ey = cy + sin(a) * 52;
           ringPoly(ex, ey, 12, 3, a + pi, '#1c1229', red, 1.5);
         }
-      } else {
-        // seekerArc
+      } else if (synId === 'seekerArc') {
         drawShip(x + 106, cy, 0, .92);
         const targets = [{ x: x + 410, y: cy - 16 }, { x: x + 510, y: cy + 28 }, { x: x + 566, y: cy - 26 }];
         targets.forEach((tg, i) => {
@@ -1523,6 +2146,136 @@
           drawZigzag(targets[0].x, targets[0].y, targets[1].x, targets[1].y, cyan, 2);
           drawZigzag(targets[1].x, targets[1].y, targets[2].x, targets[2].y, cyan, 7);
         }
+      } else if (synId === 'prismShatter') {
+        drawShip(x + 106, cy + 16, -.35, .92);
+        const bx0 = x + 132, by0 = cy + 6;
+        const wallX = x + 318, wallY = y + 14;
+        const targets = [{ x: x + 530, y: cy - 10 }, { x: x + 492, y: cy + 44 }];
+        // Arena wall highlight
+        line(x + 220, wallY - 4, x + 430, wallY - 4, '#4ef2ff44', 2);
+        targets.forEach((tg, i) => {
+          ringPoly(tg.x, tg.y, 15, 3 + i * 2, t * .6, '#1c1229', red, 1.8);
+          dot(tg.x, tg.y, 4, white);
+        });
+        const u = (t * .88) % 1;
+        // Guide trajectory
+        line(bx0, by0, wallX, wallY, '#4ef2ff22', 1.4);
+        targets.forEach(tg => line(wallX, wallY, tg.x, tg.y, '#4ef2ff22', 1.4));
+        if (u < .45) {
+          const p0 = u / .45;
+          const px = bx0 + (wallX - bx0) * p0, py = by0 + (wallY - by0) * p0;
+          glow(px, py, 16, cyan + 'aa');
+          line(px - (wallX - bx0) * .12, py - (wallY - by0) * .12, px, py, cyan, 3.2);
+          dot(px, py, 3.2, white);
+        } else {
+          const p0 = (u - .45) / .55;
+          if (p0 < .45) {
+            c.globalAlpha = 1 - p0 / .45;
+            dot(wallX, wallY, 8 + (p0 / .45) * 32, null, cyan, 2);
+            c.globalAlpha = 1;
+          }
+          targets.forEach(tg => {
+            const sx = wallX + (tg.x - wallX) * min(1, p0 * 1.15);
+            const sy = wallY + (tg.y - wallY) * min(1, p0 * 1.15);
+            glow(sx, sy, 14, cyan + '99');
+            line(sx - (tg.x - wallX) * .14, sy - (tg.y - wallY) * .14, sx, sy, cyan, 2.8);
+            dot(sx, sy, 2.8, white);
+          });
+        }
+      } else if (synId === 'eventHorizon') {
+        drawShip(x + 104, cy, 0, .9);
+        const wx = x + 392, wy = cy;
+        const u = (t * .68) % 1;
+        const pull = u < .72 ? u / .72 : 0;
+        const wellR = 64;
+        glow(wx, wy, wellR * .95, '#c678ff35');
+        dot(wx, wy, wellR * (.86 + .08 * sin(t * 9)), '#c678ff0e', '#c678ff55', 1.3);
+        ringPoly(wx, wy, 20 + sin(t * 10) * 3, 6, t * 2.4, '#130722', violet, 1.8);
+        dot(wx, wy, 7, '#05020c', white, 1.4);
+        const baseOffs = [[-108, -36], [116, -28], [46, 54]];
+        baseOffs.forEach(([ox, oy], i) => {
+          const ex = wx + ox * (1 - pull * .55), ey = wy + oy * (1 - pull * .55);
+          if (u < .72) {
+            line(wx, wy, ex, ey, '#c678ff55', 6);
+            line(wx, wy, ex, ey, violet, 2.2);
+            line(wx, wy, ex, ey, white, .9);
+          }
+          ringPoly(ex, ey, 13, 3 + i, t * .8 + i, '#1c1229', red, 1.7);
+          dot(ex, ey, 3.5, violet);
+        });
+        if (u >= .72) {
+          const p0 = (u - .72) / .28;
+          c.globalAlpha = 1 - p0;
+          glow(wx, wy, 28 + p0 * 64, violet + '88');
+          dot(wx, wy, 14 + p0 * 88, null, violet, 2.6);
+          c.globalAlpha = 1;
+        }
+      } else if (synId === 'cometWake') {
+        const u = (t * .78) % 1;
+        const embers = [x + 178, x + 292, x + 406];
+        const shipX = x + 106 + min(1, u / .58) * 420;
+        // Dashed blink path
+        c.save();
+        c.setLineDash([6, 6]);
+        line(x + 106, cy, shipX, cy, '#ffb84d44', 2);
+        c.restore();
+        embers.forEach((ex, i) => {
+          const placed = shipX >= ex;
+          if (!placed) return;
+          if (u < .64) {
+            glow(ex, cy, 30, '#ffb84d66');
+            dot(ex, cy, 20, '#ff6d2838', accent + 'aa', 1.4);
+          } else {
+            const p0 = (u - .64) / .36;
+            c.globalAlpha = 1 - p0;
+            glow(ex, cy, 22 + p0 * 42, accent + '88');
+            dot(ex, cy, 12 + p0 * 52, null, accent, 2.4);
+            c.globalAlpha = 1;
+          }
+          // Hostiles caught near wake
+          const hy = cy + (i % 2 === 0 ? -34 : 34);
+          ringPoly(ex + 22, hy, 12, 4, t * .6, '#1c1229', red, 1.6);
+          dot(ex + 22, hy, 3.5, u >= .64 ? accent : white);
+        });
+        drawShip(shipX, cy, 0, .92);
+        if (u > .54 && u < .88) {
+          const p0 = (u - .54) / .34;
+          c.globalAlpha = 1 - p0;
+          dot(shipX, cy, 16 + p0 * 58, null, violet, 2);
+          c.globalAlpha = 1;
+        }
+      } else {
+        // deadeyeMatrix
+        drawShip(x + 104, cy, 0, .9);
+        const pods = [{ x: x + 148, y: cy - 36 }, { x: x + 148, y: cy + 36 }];
+        const targets = [{ x: x + 368, y: cy - 22 }, { x: x + 528, y: cy - 10 }, { x: x + 448, y: cy + 30 }];
+        const u = (t * .92) % 1;
+        pods.forEach((pd, i) => {
+          const ang = i === 0 ? atan2(targets[1].y - pd.y, targets[1].x - pd.x) : atan2(targets[2].y - pd.y, targets[2].x - pd.x);
+          local(pd.x, pd.y, ang, () => {
+            glow(0, 0, 18, '#4df5a888');
+            ringPoly(0, 0, 10, 6, 0, '#0f2422', emerald, 1.6);
+            line(4, 0, 15, 0, white, 2.2);
+            dot(0, 0, 3.2, accent);
+          });
+        });
+        targets.forEach((tg, i) => {
+          ringPoly(tg.x, tg.y, 15, 5 + (i % 2), t * .5, '#1c1229', violet, 1.8);
+          dot(tg.x, tg.y, 4, u > .28 && u < .72 ? accent : white);
+        });
+        if (u > .25 && u < .75) {
+          const alpha = 1 - abs((u - .5) / .25);
+          c.globalAlpha = clamp(alpha);
+          line(pods[0].x, pods[0].y, x + 610, cy - 2, emerald, 5.5);
+          line(pods[0].x, pods[0].y, x + 610, cy - 2, white, 1.8);
+          line(pods[1].x, pods[1].y, x + 610, cy + 25, emerald, 5.5);
+          line(pods[1].x, pods[1].y, x + 610, cy + 25, white, 1.8);
+          targets.forEach(tg => {
+            dot(tg.x, tg.y, 12 + (1 - alpha) * 26, null, accent, 1.8);
+            tag('CRIT ×2.8', tg.x, tg.y - 24, accent, 'center', 10);
+          });
+          c.globalAlpha = 1;
+        }
       }
 
       c.restore();
@@ -1539,7 +2292,7 @@
       txt('CODEX', 96, 64, 22, white, 'left', 850);
       tag('DYSON ARCHIVE', 96, 84, mut, 'left', 11);
 
-      const tabs = ['Mods  (12)', 'Synergies  (4)', 'Hostiles  (8)', 'Systems'];
+      const tabs = ['Mods  (24)', 'Synergies  (8)', 'Hostiles  (8)', 'Systems'];
       tabs.forEach((label, i) => {
         const tx = 266 + i * 158;
         const active = codexTab === i;
@@ -1554,34 +2307,56 @@
 
       // Content area: x=80..1200 (1120px), y=118..638 (520px)
       if (codexTab === 0) {
-        // TAB 0: 12 STACKABLE MODS (Master-Detail)
+        // TAB 0: 24 STACKABLE MODS (2 Pages × 12 Master-Detail)
         const selectedPartners = new Set();
         SYNERGIES.forEach(s => {
           if (s.a === codexModIdx) selectedPartners.add(s.b);
           if (s.b === codexModIdx) selectedPartners.add(s.a);
         });
 
-        for (let k = 0; k < cards.length; k++) {
-          const colIdx = k % 3, rowIdx = floor(k / 3);
-          const tx = 80 + colIdx * 216, ty = 118 + rowIdx * 133;
+        // 2-Page Switcher Bar (y=118..146)
+        const pages = ['01–12   Core Arsenal', '13–24   Expanded Tech'];
+        pages.forEach((plbl, pg) => {
+          const px = 80 + pg * 274;
+          const act = codexModPage === pg;
+          const hasOtherPartner = !act && [...selectedPartners].some(idx => floor(idx / 12) === pg);
+          const ph = hit(px, 118, 266, 28, () => {
+            codexModPage = pg;
+            if (floor(codexModIdx / 12) !== pg) codexModIdx = pg * 12 + (codexModIdx % 12);
+          });
+          box(px, 118, 266, 28, act ? '#192844' : (ph ? '#131e36' : '#0c1426'), 7, act ? accent : (hasOtherPartner ? accent + 'aa' : (ph ? '#ffffff44' : '#ffffff1c')), act || hasOtherPartner ? 1.4 : 1);
+          tag(plbl + (hasOtherPartner ? '  ★' : ''), px + 133, 132, act ? white : (hasOtherPartner ? accent : mut), 'center', 11);
+        });
+        const prevH = hit(628, 118, 40, 28, () => { codexModPage = 1 - codexModPage; codexModIdx = codexModPage * 12 + (codexModIdx % 12); });
+        box(628, 118, 40, 28, prevH ? '#192844' : '#0c1426', 7, prevH ? '#ffffff55' : '#ffffff1c', 1);
+        txt('◀', 648, 132, 11, prevH ? white : mut, 'center', 700);
+        const nextH = hit(676, 118, 40, 28, () => { codexModPage = 1 - codexModPage; codexModIdx = codexModPage * 12 + (codexModIdx % 12); });
+        box(676, 118, 40, 28, nextH ? '#192844' : '#0c1426', 7, nextH ? '#ffffff55' : '#ffffff1c', 1);
+        txt('▶', 696, 132, 11, nextH ? white : mut, 'center', 700);
+
+        const startIdx = codexModPage * 12;
+        for (let slot = 0; slot < 12; slot++) {
+          const k = startIdx + slot;
+          const colIdx = slot % 3, rowIdx = floor(slot / 3);
+          const tx = 80 + colIdx * 216, ty = 156 + rowIdx * 123;
           const a = cards[k], info = MOD_INFO[k], col = a[3];
           const sel = codexModIdx === k;
           const isPartner = selectedPartners.has(k);
-          const hov = hit(tx, ty, 204, 121, () => { codexModIdx = k; });
+          const hov = hit(tx, ty, 204, 113, () => { codexModIdx = k; });
           const hasSynLink = SYNERGIES.some(s => s.a === k || s.b === k);
 
-          box(tx, ty, 204, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
-          drawModEmblem(k, tx + 34, ty + 48, .55);
+          box(tx, ty, 204, 113, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
+          drawModEmblem(k, tx + 34, ty + 43, .52);
 
-          txt(a[0], tx + 64, ty + 36, 14, white, 'left', 750);
-          tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 57, mut, 'left', 11);
+          txt(a[0], tx + 64, ty + 33, 13.5, white, 'left', 750);
+          tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 53, mut, 'left', 10.5);
 
-          line(tx + 14, ty + 84, tx + 190, ty + 84, '#ffffff12', 1);
-          if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 102, accent, 'left', 10);
-          else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 102, '#7d92b4', 'left', 10);
+          line(tx + 14, ty + 78, tx + 190, ty + 78, '#ffffff12', 1);
+          if (hasSynLink) tag(isPartner ? '★ PARTNER' : '★ SYNERGY', tx + 14, ty + 96, accent, 'left', 10);
+          else tag(info.endless ? 'ENDLESS ∞' : 'CORE MOD', tx + 14, ty + 96, '#7d92b4', 'left', 10);
 
-          if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 190, ty + 102, col, 'right', 11);
-          else if (hasBit('seen_mods', k)) tag('DRAFTED', tx + 190, ty + 102, '#6f87aa', 'right', 10);
+          if (inRun && mods[k] > 0) tag('OWNED ×' + mods[k], tx + 190, ty + 96, col, 'right', 10.5);
+          else if (hasBit('seen_mods', k)) tag('DRAFTED', tx + 190, ty + 96, '#6f87aa', 'right', 10);
         }
 
         // Right Inspector Panel
@@ -1633,21 +2408,20 @@
           tag(a[2], 778, 597, mut, 'left', 11);
         }
       } else if (codexTab === 1) {
-        // TAB 1: 4 DUO-SYNERGY EVOLUTIONS
+        // TAB 1: 8 DUO-SYNERGY EVOLUTIONS
         SYNERGIES.forEach((s, i) => {
-          const ty = 118 + i * 133;
+          const ty = 118 + i * 66;
           const sel = codexSynIdx === i;
-          const hov = hit(80, ty, 390, 121, () => { codexSynIdx = i; });
+          const hov = hit(80, ty, 390, 58, () => { codexSynIdx = i; });
           const activeNow = inRun && unlockedSyn.has(s.id);
           const halfReady = inRun && !activeNow && ((mods[s.a] > 0) !== (mods[s.b] > 0));
 
-          box(80, ty, 390, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 12, sel ? s.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
-          const statusTxt = activeNow ? 'ACTIVE IN RUN' : halfReady ? '1/2 READY' : (hasBit('seen_syns', i) ? 'AWAKENED' : 'DUO EVOLUTION');
+          box(80, ty, 390, 58, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 10, sel ? s.col : (hov ? '#ffffff44' : '#ffffff1c'), sel ? 2 : 1);
+          const statusTxt = activeNow ? 'ACTIVE' : halfReady ? '1/2 READY' : (hasBit('seen_syns', i) ? 'AWAKENED' : 'DUO');
           const statusCol = activeNow ? emerald : halfReady ? accent : (hasBit('seen_syns', i) ? '#7b98bf' : mut);
-          tag('0' + (i + 1) + '  ·  ' + statusTxt, 98, ty + 24, statusCol, 'left', 11);
-          txt(s.name, 98, ty + 52, 20, white, 'left', 850);
-          tag(cards[s.a][0] + '  +  ' + cards[s.b][0], 98, ty + 78, s.col, 'left', 12);
-          txt(s.desc, 98, ty + 101, 12, mut, 'left', 500);
+          txt(s.name, 96, ty + 20, 14.5, white, 'left', 800);
+          tag(statusTxt, 454, ty + 20, statusCol, 'right', 10.5);
+          tag('0' + (i + 1) + ' · ' + cards[s.a][0] + ' + ' + cards[s.b][0], 96, ty + 41, s.col, 'left', 10.5);
         });
 
         // Right Blueprint Panel
@@ -1803,7 +2577,7 @@
 
         let ey = 442;
         ey = wrapTxt('Campaign spans 18 Breaches with Dyson Wardens guarding Breaches 06, 12, and 18. Every wave clear restores +30 Hull on draft and grants 1.2s arrival invulnerability.', 676, ey, 500, 18, 12.5, '#dce6f7', 500) + 8;
-        wrapTxt('Endless Mode (Breach 19+) keeps your entire build. Hostiles gain +5% HP and +2.5% damage per endless breach, while Rail Pierce, Supernova, and Overclock stack past their soft caps infinitely.', 676, ey, 500, 18, 12.5, '#cbd8ee', 500);
+        wrapTxt('Endless Mode (Breach 19+) keeps your entire build. Hostiles gain +5% HP and +2.5% damage per endless breach, while Rail Pierce, Supernova, Overclock, and Solar Lance stack past their soft caps infinitely.', 676, ey, 500, 18, 12.5, '#cbd8ee', 500);
 
         // Live Run or Career Summary Box
         box(676, 568, 500, 52, '#101a30', 10, '#ffffff18', 1);
@@ -1822,7 +2596,7 @@
       const seenM = countBits(read('seen_mods'));
       const seenS = countBits(read('seen_syns'));
       const seenB = countBits(read('seen_boss'));
-      tag('CAREER ARCHIVE   ·   MODS ' + seenM + '/12   ·   SYNERGIES ' + seenS + '/4   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 11);
+      tag('CAREER ARCHIVE   ·   MODS ' + seenM + '/' + cards.length + '   ·   SYNERGIES ' + seenS + '/' + SYNERGIES.length + '   ·   WARDENS ' + seenB + '/3', 80, 665, '#8fa3c4', 'left', 11);
       tag('1–4 TABS   ·   ARROWS NAVIGATE   ·   C / ESC CLOSE', 1200, 665, '#8fa3c4', 'right', 11);
     }
 
@@ -1927,6 +2701,7 @@
           else if (e.code === 'ArrowLeft' || e.code === 'KeyA') codexModIdx = (codexModIdx + cards.length - 1) % cards.length;
           else if (e.code === 'ArrowDown' || e.code === 'KeyS') codexModIdx = (codexModIdx + 3) % cards.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW') codexModIdx = (codexModIdx + cards.length - 3) % cards.length;
+          codexModPage = floor(codexModIdx / 12);
         } else if (codexTab === 1) {
           if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') codexSynIdx = (codexSynIdx + 1) % SYNERGIES.length;
           else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') codexSynIdx = (codexSynIdx + SYNERGIES.length - 1) % SYNERGIES.length;
