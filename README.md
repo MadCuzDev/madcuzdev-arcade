@@ -2,7 +2,8 @@
 
 Five playable, zero-CDN HTML5 Canvas & Web Audio prototypes tailored around combinatorial buildcraft, combat-driven automation, tactical swarms, arcade roguelites, and Roblox-style multi-layer incrementals.
 
-**Live Demo (Firebase Hosting):** https://madcuzdev-arcade-238f7.web.app
+**Live Arcade (GitHub Pages):** https://madcuzdev.github.io/madcuzdev-arcade/
+**Live Mirror (Firebase Hosting):** https://madcuzdev-arcade-238f7.web.app
 
 ## Games Included
 
