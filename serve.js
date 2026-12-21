@@ -304,6 +304,9 @@ wss.on('connection', ws => {
       } else if (msg.a === 'banish') {
         room.banishDraft(meta.slot, Number.isInteger(msg.i) ? msg.i : -1);
         broadcastRoom(entry);
+      } else if (msg.a === 'banish_all') {
+        room.banishAllDraft(meta.slot);
+        broadcastRoom(entry);
       } else if (msg.a === 'start') {
         if (meta.slot === room.hostSlot && (room.mode === 'lobby' || room.mode === 'over')) {
           room.startRun();

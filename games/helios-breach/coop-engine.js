@@ -491,8 +491,10 @@ class CoopRoom {
     p.weaponChoices = rollGearPool(WEAPONS.length, p.weaponId);
     p.shipChoices = rollGearPool(SHIPS.length, p.shipId);
 
-    let pool = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
-    if (pool.length < 3) pool = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
+    const basePool = p.mods.map((_, i) => i).filter(i => !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+    const safeBase = basePool.length >= 3 ? basePool : p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
+    let pool = safeBase.filter(i => !p.banished.has(i));
+    const banishedFb = safeBase.filter(i => p.banished.has(i));
     p.modChoices = [];
     const synPartners = [];
     for (const s of SYNERGIES) {
@@ -508,6 +510,10 @@ class CoopRoom {
     while (p.modChoices.length < 3 && pool.length) {
       const idx = floor(random() * pool.length);
       p.modChoices.push(pool.splice(idx, 1)[0]);
+    }
+    while (p.modChoices.length < 3 && banishedFb.length) {
+      const idx = floor(random() * banishedFb.length);
+      p.modChoices.push(banishedFb.splice(idx, 1)[0]);
     }
 
     if (p.draftCount === 0) {
@@ -592,16 +598,21 @@ class CoopRoom {
       p.choices = p.shipChoices;
     } else {
       const prev = p.modChoices || [];
-      let eligible = p.mods.map((_, i) => i).filter(i => !p.banished.has(i) && !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
-      if (eligible.length < 3) eligible = p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
-      const fresh = eligible.filter(i => !prev.includes(i));
-      const fallback = eligible.filter(i => prev.includes(i));
+      const basePool = p.mods.map((_, i) => i).filter(i => !(p.mods[24] > 0 && NULL_DEAD_MODS.includes(i)) && (p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i)));
+      const safeBase = basePool.length >= 3 ? basePool : p.mods.map((_, i) => i).filter(i => p.mods[i] < CAPS[i] || ENDLESS_MODS.includes(i));
+      const nonBanished = safeBase.filter(i => !p.banished.has(i));
+      const fresh = nonBanished.filter(i => !prev.includes(i));
+      const fallback = nonBanished.filter(i => prev.includes(i));
+      const banishedFb = safeBase.filter(i => p.banished.has(i));
       const next = [];
       while (next.length < 3 && fresh.length) {
         next.push(fresh.splice(floor(random() * fresh.length), 1)[0]);
       }
       while (next.length < 3 && fallback.length) {
         next.push(fallback.splice(floor(random() * fallback.length), 1)[0]);
+      }
+      while (next.length < 3 && banishedFb.length) {
+        next.push(banishedFb.splice(floor(random() * banishedFb.length), 1)[0]);
       }
       p.modChoices = next;
       p.choices = p.modChoices;
@@ -626,6 +637,25 @@ class CoopRoom {
     }
     p.choices = p.modChoices;
     this.sound(240, 0.14, 'sawtooth', 0.04, 110);
+  }
+
+  banishAllDraft(slot) {
+    if (this.mode !== 'draft') return;
+    const p = this.pilots[slot];
+    if (!p || !p.connected || p.draftDone || p.draftKind !== 'mod' || p.draftLocked) return;
+    for (const modId of (p.modChoices || [])) {
+      if (modId !== undefined) p.banished.add(modId);
+    }
+    this.sound(185, 0.20, 'sawtooth', 0.048, 88);
+    p.draftCount++;
+    p.h = min(p.max, p.h + 30);
+    p.draftPicksLeft = max(0, (p.draftPicksLeft || 1) - 1);
+    if (p.draftPicksLeft > 0) {
+      this.rollDraftForPilot(p);
+      return;
+    }
+    p.draftDone = true;
+    this.checkAllDraftsDone();
   }
 
   pickDraft(slot, idx) {
