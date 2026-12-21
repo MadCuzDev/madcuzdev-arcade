@@ -624,6 +624,13 @@
       }
       return arr;
     })();
+    // Randomly select 1 of 2 dark cosmic backdrops on load (Event Horizon Singularity or Midnight Nebula Rift)
+    const BG_THEMES = [
+      { id: 'singularity', name: 'Event Horizon', src: './assets/bg-singularity.jpg', moteCols: ['#ffe4b8', '#9ee8ff', '#cbd8ee'] },
+      { id: 'nebula', name: 'Midnight Nebula', src: './assets/bg-nebula.jpg', moteCols: ['#4ef2ff', '#a78bfa', '#c8e9ff'] }
+    ];
+    const bgTheme = BG_THEMES[floor(random() * BG_THEMES.length)];
+
     const solarMotes = (() => {
       const r = seed(919);
       const arr = [];
@@ -632,7 +639,7 @@
           x: r() * W, y: r() * H,
           vx: rnd(-14, -36), vy: rnd(-9, 9),
           sz: 0.9 + r() * 1.9,
-          col: i % 3 === 0 ? '#ffb84d' : i % 5 === 0 ? '#4ef2ff' : '#ffe4b8',
+          col: bgTheme.moteCols[i % bgTheme.moteCols.length],
           ph: r() * tau
         });
       }
@@ -674,155 +681,32 @@
     }
     ensureHexGrid();
 
-    // Masterpiece Pre-Rendered Dying Sun + Fractured Dyson Ring Megastructure Backdrop
+    // Pre-Rendered Cosmic Backdrop Canvas (instant dark void fallback + seamless async bake of rolled backdrop)
     const sky = layer(() => {
       const r = seed(109);
-      const bgGrad = c.createRadialGradient(980, 330, 80, 560, 380, 1220);
-      bgGrad.addColorStop(0, '#160d1e');
-      bgGrad.addColorStop(0.35, '#0b0c1c');
-      bgGrad.addColorStop(0.72, '#050814');
+      const bgGrad = c.createRadialGradient(940, 270, 60, 600, 380, 1220);
+      bgGrad.addColorStop(0, bgTheme.id === 'singularity' ? '#0e1324' : '#091426');
+      bgGrad.addColorStop(0.55, '#050814');
       bgGrad.addColorStop(1, '#02040a');
       box(0, 0, W, H, bgGrad);
-
-      // Deep volumetric coronal nebula clouds (warm solar amber / rose / deep sapphire / subtle teal)
-      for (let i = 0; i < 340; i++) {
-        const x = r() * 1440 - 60;
-        const y = 665 - x * .39 + sin(x * .0085) * 72 + r() * 250 - 125;
-        const rad = 42 + r() * 265;
-        glow(x, y, rad, pick(['#ff6b2b15', '#c83e6b13', '#2c4fa81f', '#ffaa4411', '#1a688212']));
+      for (let i = 0; i < 650; i++) {
+        const mag = r() ** 5.4;
+        const alpha = (36 + floor(r() * 170)).toString(16).padStart(2, '0');
+        dot(r() * W, r() * H, mag * 1.4 + .2, '#d9ecff' + alpha);
       }
-      // Subtle dark cosmic dust lanes carving depth into the nebula
-      for (let i = 0; i < 75; i++) {
-        const x = r() * 1100;
-        const y = 620 - x * .35 + r() * 160 - 80;
-        glow(x, y, 45 + r() * 115, '#03050c44');
-      }
-
-      // Rich multi-magnitude starfield + diffraction-spiked hero stars
-      for (let i = 0; i < 2800; i++) {
-        const mag = r() ** 6.2;
-        const alpha = (42 + floor(r() * 213)).toString(16).padStart(2, '0');
-        const sx0 = r() * W, sy0 = r() * H;
-        const scol = pick(['#fff3df', '#d9ecff', '#ffd9c2', '#b8d4ff']);
-        dot(sx0, sy0, mag * 1.7 + .2, scol + alpha);
-        if (mag > 0.62) {
-          const spk = 5 + mag * 14;
-          glow(sx0, sy0, spk * 1.2, scol + '38');
-          line(sx0 - spk, sy0, sx0 + spk, sy0, scol + 'aa', 0.8);
-          line(sx0, sy0 - spk, sx0, sy0 + spk, scol + 'aa', 0.8);
-        }
-      }
-
-      // Blazing Dying Sun + Fractured Dyson Ring Megastructure on right
-      const sx = 985, sy = 335;
-      glow(sx, sy, 560, '#ff591c48');
-      glow(sx, sy, 420, '#ff7d2c7a');
-      glow(sx, sy, 290, '#ffbe55aa');
-
-      // Back half of Dyson Ring megastructure + energy collector spires
-      local(sx, sy, -.34, () => {
-        for (let i = 0; i < 32; i++) {
-          const rad = 280 + r() * 125;
-          const ry = 40 + r() * 24;
-          c.beginPath();
-          c.ellipse(0, 0, rad, ry, 0, pi * 1.03, tau - .03);
-          paint(null, i % 3 ? '#ffb84d3a' : '#4ef2ff30', 1 + r() * 2.2);
-        }
-        // Dark metallic broken megastructure arcs behind sun
-        const backSegs = [[pi * 1.08, pi * 1.44], [pi * 1.54, pi * 1.88]];
-        for (const [a0, a1] of backSegs) {
-          c.beginPath(); c.ellipse(0, 0, 326, 52, 0, a0, a1);
-          paint(null, '#0d1426', 15);
-          c.beginPath(); c.ellipse(0, 0, 326, 52, 0, a0, a1);
-          paint(null, '#ffb84d77', 1.8);
-          c.beginPath(); c.ellipse(0, 0, 319, 49, 0, a0 + 0.03, a1 - 0.03);
-          paint(null, '#4ef2ff55', 1.1);
-        }
-      });
-
-      // Curved Magnetic Solar Prominence Loops erupting from the Sun's limb
-      local(sx, sy, -.34, () => {
-        const proms = [[-1.95, 42, '#ff9d3b88'], [-0.62, 54, '#ff683388'], [2.35, 38, '#ffbe5577']];
-        for (const [pa, ph, pcol] of proms) {
-          c.save();
-          c.rotate(pa);
-          c.beginPath();
-          c.moveTo(202, -26);
-          c.bezierCurveTo(202 + ph * 1.2, -32, 202 + ph * 1.2, 32, 202, 26);
-          paint(null, pcol, 6);
-          paint(null, '#fff0b8aa', 1.8);
-          c.restore();
-        }
-      });
-
-      // The Sun sphere itself with rich convection cells, limb darkening & scorching corona rim
-      local(sx, sy, -.34, () => {
-        const g = c.createRadialGradient(-95, -110, 10, 22, 28, 240);
-        ['#fffbe6', '#ffd26a', '#f26a2e', '#881b35', '#21091f'].forEach((col, i) => g.addColorStop([0, .24, .56, .84, 1][i], col));
-        dot(0, 0, 206, g, '#ffe099', 2.6);
-        c.save();
-        c.clip();
-        // Solar plasma convection bands & active sunspot filaments
-        for (let i = 0; i < 480; i++) {
-          const y = r() * 420 - 210;
-          line(-230, y, 230, y + 58 * sin(y * .012), i % 2 ? '#ffe9a815' : '#26030d19', r() * 5.8);
-        }
-        for (let i = 0; i < 38; i++) {
-          const fx0 = rnd(-170, 140), fy0 = rnd(-170, 150);
-          glow(fx0, fy0, rnd(16, 48), i % 3 ? '#fff3c41c' : '#ff4d2420');
-        }
-        // Subtle crisp limb highlight on upper-left sunlit edge
-        const rim = c.createRadialGradient(18, 22, 168, 0, 0, 212);
-        rim.addColorStop(0, '#ffffff00');
-        rim.addColorStop(0.84, '#ffb84d18');
-        rim.addColorStop(1, '#fff5ccaa');
-        dot(0, 0, 206, rim);
-        c.restore();
-
-        // Front half of Fractured Dyson Ring + luminous energy conduits
-        for (let i = 0; i < 42; i++) {
-          const rad = 278 + r() * 135;
-          const ry = 38 + r() * 25;
-          c.beginPath();
-          c.ellipse(0, 0, rad, ry, 0, -.26, pi + .26);
-          paint(null, i % 4 === 0 ? '#4ef2ff46' : '#ffbf5e42', .8 + r() * 2.2);
-        }
-        // Segmented armored Dyson plates in front with sunlit bevels + structural ribs
-        const segs = [[.06, .54], [.70, 1.38], [1.60, 2.26], [2.46, 2.97]];
-        for (const [a0, a1] of segs) {
-          c.beginPath(); c.ellipse(0, 0, 326, 52, 0, a0, a1);
-          paint(null, '#0d1424', 17);
-          c.beginPath(); c.ellipse(0, 0, 332, 54, 0, a0, a1);
-          paint(null, '#ffd994cc', 2.2);
-          c.beginPath(); c.ellipse(0, 0, 319, 49, 0, a0 + .03, a1 - .03);
-          paint(null, '#4ef2ffcc', 1.6);
-          // Structural cross-ribs & conduit beacon nodes along each plate
-          for (let k = 0; k < 5; k++) {
-            const ra = a0 + (a1 - a0) * ((k + 0.5) / 5);
-            const rx0 = cos(ra) * 316, ry0 = sin(ra) * 47;
-            const rx1 = cos(ra) * 335, ry1 = sin(ra) * 56;
-            line(rx0, ry0, rx1, ry1, '#ffd99499', 1.4);
-            dot(cos(ra) * 324, sin(ra) * 51, 2.1, k % 2 ? cyan : accent);
-          }
-        }
-        // Floating fractured Dyson debris fragments near the ring gaps
-        const gaps = [0.62, 1.49, 2.36];
-        for (const ga of gaps) {
-          for (let k = 0; k < 4; k++) {
-            const da = ga + (k - 1.5) * 0.045;
-            const dr = 324 + (k % 2 ? 14 : -12);
-            const fx0 = cos(da) * dr, fy0 = sin(da) * (dr * 0.16);
-            local(fx0, fy0, da + k, () => {
-              poly([-6, -2, 6, -3, 4, 3, -5, 2], '#121b30', '#ffb84d88', 1);
-            });
-          }
-        }
-      });
-
-      // Scorching solar flare hotspot
-      glow(sx - 155, sy - 105, 165, '#ffd48599');
-      glow(sx - 155, sy - 105, 56, '#ffffffcc');
     });
+    if (typeof Image !== 'undefined') {
+      const bgImg = new Image();
+      bgImg.onload = () => {
+        const sctx = sky.getContext('2d');
+        const iw = bgImg.naturalWidth || W, ih = bgImg.naturalHeight || H;
+        const sc = max(W / iw, H / ih);
+        const dw = iw * sc, dh = ih * sc;
+        sctx.clearRect(0, 0, W, H);
+        sctx.drawImage(bgImg, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+      };
+      bgImg.src = bgTheme.src;
+    }
 
     // Mod Cards (24 Stackable Mods with PoE-style Synergies!)
     const cards = [
@@ -4352,25 +4236,22 @@
         c.drawImage(sky, 0, 0);
       }
 
-      // Living Dying Sun Corona Pulse & Dyson Energy Conduit Shimmer
-      const sx = 985 - camX * 0.55, sy = 335 - camY * 0.55;
+      // Subtle theme-matched ambient cosmic shimmer (Singularity photon pulse or Nebula pulsar glints)
       if (gfx.parallax >= 2) {
-        const pulse = 0.5 + 0.5 * sin(t * 1.4);
+        const pulse = 0.5 + 0.5 * sin(t * 1.25);
         c.save();
         c.globalCompositeOperation = 'lighter';
-        glow(sx, sy, 310 + pulse * 48, isTitleView ? '#ff8b3d33' : '#ff8b3d1e');
-        glow(sx - 148, sy - 98, 120 + pulse * 30, isTitleView ? '#ffe09944' : '#ffe09924');
-        // Sweeping Dyson ring energy pulse along the front ellipse
-        local(sx, sy, -.34, () => {
-          const pa = ((t * 0.42) % 3.2) - 0.1;
-          if (pa > 0.06 && pa < 2.95) {
-            const px0 = cos(pa) * 324, py0 = sin(pa) * 51;
-            glow(px0, py0, 26, '#4ef2ff99');
-            dot(px0, py0, 3.2, white);
-          }
-        });
+        if (bgTheme.id === 'singularity') {
+          const sx = 944 - camX * 0.55, sy = 266 - camY * 0.55;
+          glow(sx, sy, 145 + pulse * 26, isTitleView ? '#ffdca822' : '#ffdca814');
+          glow(sx, sy, 92 + pulse * 14, isTitleView ? '#9ee8ff1c' : '#9ee8ff10');
+        } else {
+          const p1x = 412 - camX * 0.55, p1y = 212 - camY * 0.55;
+          const p2x = 1060 - camX * 0.55, p2y = 560 - camY * 0.55;
+          glow(p1x, p1y, 38 + pulse * 14, isTitleView ? '#8be9ff30' : '#8be9ff1e');
+          glow(p2x, p2y, 28 + (1 - pulse) * 10, isTitleView ? '#8be9ff28' : '#8be9ff18');
+        }
         c.restore();
-        bGlow(sx - 148, sy - 98, 150, '#ffb84d', isTitleView ? 0.55 : 0.25);
       }
 
       // Multi-layer twinkling parallax starfield (fast fillRect — zero per-star arc paths!)
@@ -4438,8 +4319,8 @@
         return;
       }
 
-      // Deep atmospheric arena scrim + Tactical Hex-Grid Containment Deck
-      box(0, 0, W, H, '#03061294');
+      // Subtle atmospheric arena scrim + Tactical Hex-Grid Containment Deck
+      box(0, 0, W, H, '#0306123a');
       if (gfx.grid >= 1) {
         c.save();
         c.globalAlpha = gfx.grid >= 2 ? 0.92 : 0.55;
@@ -4927,13 +4808,10 @@
       compositeBloom();
       if (worldShaken) c.restore();
 
-      // Subtle Cinematic Vignette + Warm Solar Edge Rim + Brief Chromatic Impact Pulse (cached gradients!)
+      // Subtle Cinematic Vignette + Brief Chromatic Impact Pulse (cached gradients!)
       const cgHud = getCachedGrads();
       if (gfxQ >= 26) {
         box(0, 0, W, H, cgHud.vig);
-        if (gfxQ >= 56) {
-          box(W - 180, 66, 180, 594, cgHud.sunLeak);
-        }
       }
       if (chroma > 0.02) {
         chroma = max(0, chroma - dt * 3.2);
