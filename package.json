@@ -7,7 +7,9 @@
     "dev": "node serve.js",
     "start": "node serve.js",
     "build": "node -e \"console.log('Static arcade build ready')\"",
-    "lint": "node -e \"const fs=require('fs');['serve.js'].forEach(f=>new Function(fs.readFileSync(f,'utf8')));const h=fs.readFileSync('games/helios-breach/index.html','utf8');new Function(h.match(/<script>([\\s\\S]*?)<\\/script>/)[1]);console.log('Lint OK')\""
+    "lint": "node -e \"const fs=require('fs');['serve.js','games/helios-breach/coop-engine.js'].forEach(f=>new Function(fs.readFileSync(f,'utf8')));const h=fs.readFileSync('games/helios-breach/index.html','utf8');new Function(h.match(/<script>([\\s\\S]*?)<\\/script>/)[1]);console.log('Lint OK')\""
   },
-  "dependencies": {}
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
 }
