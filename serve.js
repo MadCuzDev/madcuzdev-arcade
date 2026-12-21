@@ -168,7 +168,7 @@ wss.on('connection', ws => {
       ws._msgWindow = now;
       ws._msgCount = 0;
     }
-    if (++ws._msgCount > 90) return; // drop spam frames gracefully
+    if (++ws._msgCount > 160) return; // drop spam frames gracefully while allowing 60Hz inputs
 
     let msg;
     try {
@@ -321,16 +321,17 @@ function maxDraftCount(room) {
   return Math.max(room.pilots[0].draftCount, room.pilots[1].draftCount);
 }
 
-// Authoritative 30Hz physics + 20Hz snapshot broadcast loop
+// Authoritative 60Hz physics + steady 30Hz snapshot broadcast loop
 let lastStep = Date.now();
 let snapAccum = 0;
+const SNAP_INTERVAL = 1 / 30;
 setInterval(() => {
   const now = Date.now();
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastStep) / 1000));
+  const dt = Math.min(0.04, Math.max(0.001, (now - lastStep) / 1000));
   lastStep = now;
   snapAccum += dt;
-  const doSnap = snapAccum >= 0.05;
-  if (doSnap) snapAccum = 0;
+  const doSnap = snapAccum >= SNAP_INTERVAL;
+  if (doSnap) snapAccum = Math.min(snapAccum - SNAP_INTERVAL, SNAP_INTERVAL);
 
   for (const [code, entry] of rooms.entries()) {
     if (entry.emptySince && now - entry.emptySince > EMPTY_GRACE_MS) {
@@ -346,13 +347,12 @@ setInterval(() => {
     if (entry.room.mode === 'play') {
       entry.room.step(dt);
     }
-    if (doSnap || entry.room.mode !== prevMode || entry.room.events.length > 0) {
-      if (entry.room.mode === 'play' || entry.room.mode !== prevMode || entry.room.events.length > 0) {
-        broadcastRoom(entry);
-      }
+    const modeChanged = entry.room.mode !== prevMode;
+    if (modeChanged || (doSnap && entry.room.mode === 'play') || (entry.room.mode !== 'play' && entry.room.events.length > 0)) {
+      broadcastRoom(entry);
     }
   }
-}, 33);
+}, 16);
 
 // WebSocket keepalive ping every 25s
 setInterval(() => {

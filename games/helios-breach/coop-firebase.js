@@ -1,10 +1,11 @@
 'use strict';
 
 // Free Firebase Spark Plan Co-op Transport for Helios Breach.
-// Runs CoopRoom in the Host's browser at 30Hz physics / 20Hz snapshots.
+// Runs CoopRoom in the Host's browser at locked 60Hz (driven directly by requestAnimationFrame
+// with zero JSON roundtrip for Host, plus background watchdog if tab is hidden).
 // Uses Firebase Realtime Database REST API (zero external SDKs!) for 4-letter Room Code
-// signaling -> direct WebRTC P2P DataChannel (~20-40ms), with automatic RTDB Relay fallback
-// if a strict firewall/NAT blocks P2P!
+// signaling -> dual WebRTC P2P DataChannels (ordered control + unordered 30Hz state stream
+// with zero head-of-line blocking), with automatic RTDB Relay fallback on strict NATs!
 (function (root) {
   const DEFAULT_DB_URL = 'https://madcuzdev-arcade-238f7-default-rtdb.firebaseio.com';
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -16,6 +17,8 @@
     ]
   };
   const ROOM_TTL_MS = 30 * 60 * 1000;
+  const GUEST_SNAP_INTERVAL = 1 / 30;
+  const RELAY_SNAP_INTERVAL = 0.065;
 
   function genCode() {
     let out = '';
@@ -100,21 +103,24 @@
       this.simTimer = null;
       this.pollTimer = null;
       this.lastStep = 0;
-      this.snapAccum = 0;
+      this.lastHostFrame = 0;
+      this.guestSnapAccum = 0;
+      this.relaySnapAccum = 0;
       this.handledJoinId = '';
       this.handledRelayId = '';
       this.guestPc = null;
-      this.guestDc = null;
+      this.guestCtrlDc = null;
+      this.guestStateDc = null;
       this.guestConnected = false;
       this.relayH2cSeq = 0;
       this.relayLastC2hSeq = 0;
-      this.relaySnapAccum = 0;
       this.relayInFlight = false;
       this.pendingGuestEvents = [];
 
       // Guest internals
       this.pc = null;
-      this.dc = null;
+      this.ctrlDc = null;
+      this.stateDc = null;
       this.guestJoinId = '';
       this.guestPollTimer = null;
       this.guestFallbackTimer = null;
@@ -144,10 +150,11 @@
       }, 0);
     }
 
+    // Zero-serialization local delivery for Host (passes parsed object directly!)
     _emit(obj) {
       if (this.readyState === 3 || !this.onmessage) return;
       try {
-        this.onmessage({ data: JSON.stringify(obj) });
+        this.onmessage({ parsed: obj });
       } catch {}
     }
 
@@ -182,6 +189,19 @@
       }
     }
 
+    // Direct object send (skips JSON.stringify/parse on the local Host hot path!)
+    sendObj(msg) {
+      if (this.readyState !== 1 || !msg || typeof msg.t !== 'string') return;
+      if (msg.t === 'create') { this._startHost(msg); return; }
+      if (msg.t === 'join') { this._startGuest(msg); return; }
+      if (msg.t === 'leave') { this._cleanup(); this._emit({ t: 'left' }); return; }
+      if (this.role === 'host') {
+        this._handleHostMsg(0, msg);
+      } else if (this.role === 'guest') {
+        this._guestSend(msg);
+      }
+    }
+
     close() {
       if (this.readyState === 3) return;
       this._cleanup();
@@ -201,9 +221,11 @@
       if (this.guestFallbackTimer) { clearTimeout(this.guestFallbackTimer); this.guestFallbackTimer = null; }
       if (this.guestRelayTimer) { clearInterval(this.guestRelayTimer); this.guestRelayTimer = null; }
 
-      if (this.guestDc) { try { this.guestDc.close(); } catch {} this.guestDc = null; }
+      if (this.guestStateDc) { try { this.guestStateDc.close(); } catch {} this.guestStateDc = null; }
+      if (this.guestCtrlDc) { try { this.guestCtrlDc.close(); } catch {} this.guestCtrlDc = null; }
       if (this.guestPc) { try { this.guestPc.close(); } catch {} this.guestPc = null; }
-      if (this.dc) { try { this.dc.close(); } catch {} this.dc = null; }
+      if (this.stateDc) { try { this.stateDc.close(); } catch {} this.stateDc = null; }
+      if (this.ctrlDc) { try { this.ctrlDc.close(); } catch {} this.ctrlDc = null; }
       if (this.pc) { try { this.pc.close(); } catch {} this.pc = null; }
 
       if (this.role === 'host' && this.code) {
@@ -215,10 +237,11 @@
       this.room = null;
       this.guestConnected = false;
       this.transport = 'none';
+      this.pendingGuestEvents = [];
     }
 
     // =========================================================================
-    // HOST MODE (Runs CoopRoom locally at 30Hz, broadcasts 20Hz snaps)
+    // HOST MODE (Locked 60Hz rAF physics, 0ms local Host, 30Hz P2P Guest)
     // =========================================================================
     async _startHost(msg) {
       this._cleanup();
@@ -239,7 +262,7 @@
       // Publish room record to Firebase RTDB so Guest can discover & signal!
       try {
         await rtdbReq(this.dbUrl, 'helios_rooms/' + code, 'PUT', {
-          meta: { created: Date.now(), host: p0.name, v: 1 }
+          meta: { created: Date.now(), host: p0.name, v: 2 }
         });
       } catch (e) {
         if (e && (e.status === 404 || e.status === 401 || e.status === 403)) {
@@ -267,62 +290,134 @@
       this.relayLastC2hSeq = 0;
 
       this._emit({ t: 'joined', code, slot: 0, token: p0.token, host: 0 });
-      this._broadcastRoom();
+      this._broadcastRoom(true);
 
-      // 30Hz authoritative simulation + 20Hz snapshot broadcast
       this.lastStep = performance.now();
-      this.snapAccum = 0;
+      this.lastHostFrame = this.lastStep;
+      this.guestSnapAccum = 0;
       this.relaySnapAccum = 0;
-      this.simTimer = setInterval(() => this._hostTick(), 33);
 
-      // Poll for Guest WebRTC offers & RTDB relay fallback messages
+      // Background watchdog: only steps if hostFrame() hasn't fired recently (e.g. tab hidden)
+      this.simTimer = setInterval(() => this._hostBackgroundWatchdog(), 33);
+
+      // Poll for Guest WebRTC offers & RTDB relay fallback messages until Guest connects
+      this._startHostSignalingPoll();
+    }
+
+    _startHostSignalingPoll() {
+      if (this.pollTimer) clearInterval(this.pollTimer);
       this.pollTimer = setInterval(() => this._hostPollSignaling(), 650);
     }
 
-    _hostTick() {
+    // Called directly every requestAnimationFrame by Helios Breach (60Hz lockstep!)
+    hostFrame(dt) {
       if (!this.room || this.role !== 'host') return;
       const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastStep) / 1000));
+      this.lastHostFrame = now;
       this.lastStep = now;
-      this.snapAccum += dt;
-      this.relaySnapAccum += dt;
-      const doSnap = this.snapAccum >= 0.05;
-      if (doSnap) this.snapAccum = 0;
+      const clampedDt = Math.min(0.04, Math.max(0.001, dt || 0.016));
+      this._stepAndDispatch(clampedDt);
+    }
 
+    _hostBackgroundWatchdog() {
+      if (!this.room || this.role !== 'host') return;
+      const now = performance.now();
+      if (now - this.lastHostFrame < 75) return; // rAF is actively driving at 60Hz!
+      const dt = Math.min(0.04, Math.max(0.001, (now - this.lastStep) / 1000));
+      this.lastStep = now;
+      this._stepAndDispatch(dt);
+    }
+
+    _stepAndDispatch(dt) {
       const prevMode = this.room.mode;
       if (this.room.mode === 'play') {
         this.room.step(dt);
       }
-      if (doSnap || this.room.mode !== prevMode || this.room.events.length > 0) {
-        if (this.room.mode === 'play' || this.room.mode !== prevMode || this.room.events.length > 0) {
-          this._broadcastRoom();
-        }
-      }
-    }
-
-    _broadcastRoom() {
-      if (!this.room) return;
+      const modeChanged = this.room.mode !== prevMode;
       const events = this.room.events.splice(0, this.room.events.length);
-      // Host (slot 0) receives snapshot directly in memory (0ms!)
-      this._emit(this.room.getSnapshot(0, events));
 
-      // Guest (slot 1)
+      // 1. Host (slot 0) gets 60Hz direct in-memory snapshot (0ms latency, zero JSON parse!)
+      if (this.room.mode === 'play' || modeChanged || events.length > 0) {
+        this._emit(this.room.getSnapshot(0, events));
+      }
+
+      // 2. Guest (slot 1) receives 30Hz state updates + reliable discrete events
       if (!this.guestConnected) return;
-      if (this.transport === 'webrtc' && this.guestDc && this.guestDc.readyState === 'open') {
-        try {
-          this.guestDc.send(JSON.stringify(this.room.getSnapshot(1, events)));
-        } catch {}
-      } else if (this.transport === 'relay') {
-        for (const ev of events) this.pendingGuestEvents.push(ev);
-        if (this.pendingGuestEvents.length > 40) {
-          this.pendingGuestEvents = this.pendingGuestEvents.slice(-40);
+
+      for (let i = 0; i < events.length; i++) {
+        this.pendingGuestEvents.push(events[i]);
+      }
+      if (this.pendingGuestEvents.length > 60) {
+        this.pendingGuestEvents = this.pendingGuestEvents.slice(-60);
+      }
+
+      this.guestSnapAccum += dt;
+      this.relaySnapAccum += dt;
+
+      if (this.transport === 'webrtc') {
+        if (modeChanged) {
+          this.guestSnapAccum = 0;
+          const evOut = this.pendingGuestEvents.splice(0, this.pendingGuestEvents.length);
+          this._sendGuestReliable(this.room.getSnapshot(1, evOut));
+        } else if (this.room.mode === 'play' && this.guestSnapAccum >= GUEST_SNAP_INTERVAL) {
+          this.guestSnapAccum = Math.min(this.guestSnapAccum - GUEST_SNAP_INTERVAL, GUEST_SNAP_INTERVAL);
+          const evOut = this.pendingGuestEvents.splice(0, this.pendingGuestEvents.length);
+          // Send continuous state on unordered/unreliable channel (zero head-of-line blocking!)
+          if (this.guestStateDc && this.guestStateDc.readyState === 'open') {
+            if (evOut.length > 0) {
+              this._sendGuestReliable({ t: 'ev', ev: evOut });
+            }
+            const raw = JSON.stringify(this.room.getSnapshot(1, []));
+            // Keep unordered UDP/SCTP packets safely under the 16KB WebRTC MTU; route giant Wave 80+ frames reliably
+            if (raw.length <= 15500) {
+              if (this.guestStateDc.bufferedAmount < 32768) {
+                try { this.guestStateDc.send(raw); } catch {}
+              }
+            } else if (this.guestCtrlDc && this.guestCtrlDc.readyState === 'open' && this.guestCtrlDc.bufferedAmount < 65536) {
+              try { this.guestCtrlDc.send(raw); } catch {}
+            }
+          } else {
+            this._sendGuestReliable(this.room.getSnapshot(1, evOut));
+          }
+        } else if (this.room.mode !== 'play' && this.pendingGuestEvents.length > 0) {
+          const evOut = this.pendingGuestEvents.splice(0, this.pendingGuestEvents.length);
+          this._sendGuestReliable(this.room.getSnapshot(1, evOut));
         }
-        if (this.relaySnapAccum >= 0.085 && !this.relayInFlight) {
+      } else if (this.transport === 'relay') {
+        if ((modeChanged || (this.room.mode === 'play' && this.relaySnapAccum >= RELAY_SNAP_INTERVAL) || (this.room.mode !== 'play' && this.pendingGuestEvents.length > 0)) && !this.relayInFlight) {
           this.relaySnapAccum = 0;
           const evOut = this.pendingGuestEvents.splice(0, this.pendingGuestEvents.length);
           const snap = this.room.getSnapshot(1, evOut);
           this._hostPushRelay({ seq: ++this.relayH2cSeq, snap });
         }
+      }
+    }
+
+    _broadcastRoom(reliable = true) {
+      if (!this.room) return;
+      const events = this.room.events.splice(0, this.room.events.length);
+      this._emit(this.room.getSnapshot(0, events));
+
+      if (!this.guestConnected) return;
+      for (let i = 0; i < events.length; i++) this.pendingGuestEvents.push(events[i]);
+      const evOut = this.pendingGuestEvents.splice(0, this.pendingGuestEvents.length);
+      const snap = this.room.getSnapshot(1, evOut);
+
+      if (this.transport === 'webrtc') {
+        if (reliable || !this.guestStateDc || this.guestStateDc.readyState !== 'open') {
+          this._sendGuestReliable(snap);
+        } else {
+          if (evOut.length > 0) this._sendGuestReliable({ t: 'ev', ev: evOut });
+          try { this.guestStateDc.send(JSON.stringify(this.room.getSnapshot(1, []))); } catch {}
+        }
+      } else if (this.transport === 'relay') {
+        this._hostPushRelay({ seq: ++this.relayH2cSeq, snap });
+      }
+    }
+
+    _sendGuestReliable(obj) {
+      if (this.guestCtrlDc && this.guestCtrlDc.readyState === 'open') {
+        try { this.guestCtrlDc.send(JSON.stringify(obj)); } catch {}
       }
     }
 
@@ -336,8 +431,8 @@
     }
 
     _sendToGuest(obj) {
-      if (this.transport === 'webrtc' && this.guestDc && this.guestDc.readyState === 'open') {
-        try { this.guestDc.send(JSON.stringify(obj)); } catch {}
+      if (this.transport === 'webrtc') {
+        this._sendGuestReliable(obj);
       } else if (this.transport === 'relay') {
         this._hostPushRelay({ seq: ++this.relayH2cSeq, ctrl: obj });
       }
@@ -358,7 +453,9 @@
       if (this.room.mode === 'play' && this.room.livingPilots().length === 0) {
         this.room.mode = 'over';
       }
-      this._broadcastRoom();
+      this._broadcastRoom(true);
+      // Resume signaling poll so a new Guest or reconnecting Guest can join
+      this._startHostSignalingPoll();
     }
 
     _attachGuest(msg) {
@@ -378,7 +475,7 @@
       this.guestConnected = true;
       if (room.mode === 'play') room.say(p1.name + ' JOINED THE BREACH');
       this._sendToGuest({ t: 'joined', code: this.code, slot: 1, token: p1.token, host: 0 });
-      this._broadcastRoom();
+      this._broadcastRoom(true);
     }
 
     _handleHostMsg(slot, msg) {
@@ -415,22 +512,22 @@
         else if (msg.a === 'overdrive') room.triggerOverdrive(slot);
         else if (msg.a === 'draft_pick') {
           room.pickDraft(slot, Number.isInteger(msg.i) ? msg.i : -1);
-          this._broadcastRoom();
+          this._broadcastRoom(true);
         } else if (msg.a === 'draft_kind') {
           room.setDraftKind(slot, msg.kind);
-          this._broadcastRoom();
+          this._broadcastRoom(true);
         } else if (msg.a === 'reroll') {
           room.rerollDraft(slot);
-          this._broadcastRoom();
+          this._broadcastRoom(true);
         } else if (msg.a === 'start') {
           if (slot === room.hostSlot && (room.mode === 'lobby' || room.mode === 'over')) {
             room.startRun();
-            this._broadcastRoom();
+            this._broadcastRoom(true);
           }
         } else if (msg.a === 'lobby') {
           if (slot === room.hostSlot) {
             room.mode = 'lobby';
-            this._broadcastRoom();
+            this._broadcastRoom(true);
           }
         }
       }
@@ -438,6 +535,7 @@
 
     async _hostPollSignaling() {
       if (!this.code || this.role !== 'host') return;
+      if (this.guestConnected && this.transport === 'webrtc') return;
       try {
         // 1. Check incoming Guest WebRTC offer
         const req = await rtdbReq(this.dbUrl, 'helios_rooms/' + this.code + '/joinReq', 'GET');
@@ -457,7 +555,7 @@
             // Switch host polling faster while in relay mode
             if (this.pollTimer) {
               clearInterval(this.pollTimer);
-              this.pollTimer = setInterval(() => this._hostPollRelay(), 90);
+              this.pollTimer = setInterval(() => this._hostPollRelay(), 65);
             }
           }
         }
@@ -466,6 +564,8 @@
 
     async _hostPollRelay() {
       if (!this.code || this.role !== 'host' || this.transport !== 'relay') return;
+      if (this.hostRelayRecvBusy) return;
+      this.hostRelayRecvBusy = true;
       try {
         const pkt = await rtdbReq(this.dbUrl, 'helios_rooms/' + this.code + '/c2h', 'GET');
         if (pkt && typeof pkt.seq === 'number' && pkt.seq > this.relayLastC2hSeq) {
@@ -476,10 +576,12 @@
           }
         }
       } catch {}
+      this.hostRelayRecvBusy = false;
     }
 
     async _hostAcceptOffer(req) {
-      if (this.guestDc) { try { this.guestDc.close(); } catch {} this.guestDc = null; }
+      if (this.guestStateDc) { try { this.guestStateDc.close(); } catch {} this.guestStateDc = null; }
+      if (this.guestCtrlDc) { try { this.guestCtrlDc.close(); } catch {} this.guestCtrlDc = null; }
       if (this.guestPc) { try { this.guestPc.close(); } catch {} this.guestPc = null; }
 
       if (typeof RTCPeerConnection === 'undefined') return;
@@ -488,12 +590,23 @@
 
       pc.ondatachannel = ev => {
         const dc = ev.channel;
-        this.guestDc = dc;
+        if (dc.label === 'helios-state') {
+          this.guestStateDc = dc;
+          dc.onmessage = e => {
+            let m;
+            try { m = JSON.parse(e.data); } catch { return; }
+            if (m && m.t) this._handleHostMsg(1, m);
+          };
+          return;
+        }
+        // 'helios-ctrl' (or legacy 'helios-coop')
+        this.guestCtrlDc = dc;
         dc.onopen = () => {
           this.transport = 'webrtc';
+          // Stop RTDB polling once WebRTC P2P is active (zero wasted HTTP calls mid-match!)
           if (this.pollTimer) {
             clearInterval(this.pollTimer);
-            this.pollTimer = setInterval(() => this._hostPollSignaling(), 2000);
+            this.pollTimer = null;
           }
         };
         dc.onmessage = e => {
@@ -502,7 +615,7 @@
           if (m && m.t) this._handleHostMsg(1, m);
         };
         dc.onclose = () => {
-          if (this.guestDc === dc && this.transport === 'webrtc') {
+          if (this.guestCtrlDc === dc && this.transport === 'webrtc') {
             this._detachGuest();
           }
         };
@@ -529,7 +642,7 @@
     }
 
     // =========================================================================
-    // GUEST MODE (WebRTC P2P DataChannel -> automatic RTDB Relay fallback)
+    // GUEST MODE (Dual WebRTC P2P DataChannels -> automatic RTDB Relay fallback)
     // =========================================================================
     async _startGuest(msg) {
       this._cleanup();
@@ -574,21 +687,27 @@
       try {
         const pc = new RTCPeerConnection(ICE_CONFIG);
         this.pc = pc;
-        const dc = pc.createDataChannel('helios-coop', { ordered: true });
-        this.dc = dc;
+        // Reliable ordered channel for discrete events, drafts, actions, joins
+        const ctrlDc = pc.createDataChannel('helios-ctrl', { ordered: true });
+        // Unreliable unordered channel for 30Hz snapshots & 60Hz inputs (no HoL blocking!)
+        const stateDc = pc.createDataChannel('helios-state', { ordered: false, maxRetransmits: 0 });
+        this.ctrlDc = ctrlDc;
+        this.stateDc = stateDc;
 
-        dc.onopen = () => {
+        ctrlDc.onopen = () => {
           if (this.guestFallbackTimer) { clearTimeout(this.guestFallbackTimer); this.guestFallbackTimer = null; }
           if (this.guestPollTimer) { clearInterval(this.guestPollTimer); this.guestPollTimer = null; }
           this.transport = 'webrtc';
-          try { dc.send(JSON.stringify(this.joinPayload)); } catch {}
+          try { ctrlDc.send(JSON.stringify(this.joinPayload)); } catch {}
         };
 
-        dc.onmessage = e => {
+        const forwardMsg = e => {
           if (this.onmessage) this.onmessage({ data: e.data });
         };
+        ctrlDc.onmessage = forwardMsg;
+        stateDc.onmessage = forwardMsg;
 
-        dc.onclose = () => {
+        ctrlDc.onclose = () => {
           if (this.transport === 'webrtc') {
             this.close();
           }
@@ -639,7 +758,8 @@
 
     async _guestSwitchToRelay() {
       if (this.role !== 'guest' || !this.code) return;
-      if (this.dc) { try { this.dc.close(); } catch {} this.dc = null; }
+      if (this.stateDc) { try { this.stateDc.close(); } catch {} this.stateDc = null; }
+      if (this.ctrlDc) { try { this.ctrlDc.close(); } catch {} this.ctrlDc = null; }
       if (this.pc) { try { this.pc.close(); } catch {} this.pc = null; }
       this.transport = 'relay';
       this.guestC2hSeq = 0;
@@ -657,16 +777,21 @@
         return;
       }
 
-      this.guestRelayTimer = setInterval(() => this._guestRelayPump(), 90);
+      this.guestRelayTimer = setInterval(() => this._guestRelayPump(), 65);
     }
 
     _guestSend(msg) {
-      if (this.transport === 'webrtc' && this.dc && this.dc.readyState === 'open') {
-        try { this.dc.send(JSON.stringify(msg)); } catch {}
+      if (this.transport === 'webrtc') {
+        // Send high-frequency movement inputs on unordered state channel for minimum latency
+        if (msg.t === 'in' && this.stateDc && this.stateDc.readyState === 'open') {
+          try { this.stateDc.send(JSON.stringify(msg)); } catch {}
+        } else if (this.ctrlDc && this.ctrlDc.readyState === 'open') {
+          try { this.ctrlDc.send(JSON.stringify(msg)); } catch {}
+        }
       } else if (this.transport === 'relay') {
         if (msg.t === 'in') this.guestLatestIn = msg;
         else if (msg.t === 'ping') {
-          this._emit({ t: 'pong', ts: msg.ts }); // local relay RTT estimate
+          this._emit({ t: 'pong', ts: msg.ts });
         } else {
           this.guestPendingOut.push(msg);
         }

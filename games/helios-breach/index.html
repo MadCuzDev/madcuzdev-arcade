@@ -803,6 +803,9 @@
       pingTimer: 0,
       inTimer: 0,
       lastSig: '',
+      lastAimSent: 0,
+      lastSnapSeq: 0,
+      transport: '',
       pilots: [],
       wingman: null,
       tethers: [],
@@ -820,7 +823,10 @@
 
     function coopSend(obj) {
       if (coop.ws && coop.ws.readyState === 1) {
-        try { coop.ws.send(JSON.stringify(obj)); } catch {}
+        try {
+          if (typeof coop.ws.sendObj === 'function') coop.ws.sendObj(obj);
+          else coop.ws.send(JSON.stringify(obj));
+        } catch {}
       }
     }
 
@@ -842,9 +848,11 @@
         try { coop.ws.onclose = null; coop.ws.onerror = null; coop.ws.onmessage = null; coop.ws.close(); } catch {}
         coop.ws = null;
       }
+      coop.lastSnapSeq = 0;
       if (clearSession) {
         coop.active = false;
         coop.status = 'idle';
+        coop.transport = '';
         coop.code = '';
         coop.token = '';
         coop.pilots = [];
@@ -871,10 +879,25 @@
     }
 
     function shouldPreferFirebaseCoop() {
-      const h = window.location.hostname || '';
-      if (window.location.protocol === 'file:') return true;
-      if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return false;
-      return Boolean(window.HeliosFirebaseCoop);
+      const h = (window.location.hostname || '').toLowerCase();
+      if (window.location.protocol === 'file:') return Boolean(window.HeliosFirebaseCoop);
+      // Only prefer Firebase P2P/RTDB immediately on static-only hosts that have no /ws/helios-coop server
+      const isStaticHost = h.endsWith('.github.io') || h.endsWith('.web.app') || h.endsWith('.firebaseapp.com') || h.endsWith('.netlify.app') || h.endsWith('.vercel.app') || h.endsWith('.pages.dev');
+      return isStaticHost && Boolean(window.HeliosFirebaseCoop);
+    }
+
+    function applyCoopEvents(evList) {
+      if (!Array.isArray(evList) || !evList.length) return;
+      for (const ev of evList) {
+        if (ev.k === 'b') burst(ev.x, ev.y, ev.c, ev.n, ev.v, ev.s);
+        else if (ev.k === 'r') shockwave(ev.x, ev.y, ev.r, ev.c, ev.w, ev.l);
+        else if (ev.k === 'a') boltArc(ev.x1, ev.y1, ev.x2, ev.y2, ev.c);
+        else if (ev.k === 'p') popText(ev.x, ev.y, ev.s, ev.c, ev.z);
+        else if (ev.k === 'sfx') sound(ev.f, ev.d, ev.t, ev.v, ev.e);
+        else if (ev.k === 'ch') chord(ev.f, ev.d, ev.t, ev.v);
+        else if (ev.k === 'say') say(ev.s);
+        else if (ev.k === 'syn') { synNotice = ev.s; synTtl = 3.8; }
+      }
     }
 
     function coopConnect(onOpen, forceFirebase = false) {
@@ -884,6 +907,7 @@
 
       const useFirebase = forceFirebase || shouldPreferFirebaseCoop();
       let ws;
+      let wsTimeout = null;
       if (useFirebase) {
         if (!window.HeliosFirebaseCoop || !window.HeliosCoopEngine) {
           coop.status = 'error';
@@ -891,9 +915,20 @@
           return;
         }
         ws = window.HeliosFirebaseCoop.createSocket();
+        coop.transport = 'P2P';
       } else {
         try {
           ws = new WebSocket(coopWsUrl());
+          coop.transport = 'WS';
+          // Fast fallback to Firebase Co-op if native WS doesn't respond within 1.8s
+          if (window.HeliosFirebaseCoop) {
+            wsTimeout = setTimeout(() => {
+              if (coop.ws === ws && !opened) {
+                try { ws.onclose = null; ws.onerror = null; ws.close(); } catch {}
+                coopConnect(onOpen, true);
+              }
+            }, 1800);
+          }
         } catch {
           if (window.HeliosFirebaseCoop) return coopConnect(onOpen, true);
           coop.status = 'error';
@@ -903,8 +938,10 @@
       }
       coop.ws = ws;
       let opened = false;
+      const clearWsTimeout = () => { if (wsTimeout) { clearTimeout(wsTimeout); wsTimeout = null; } };
       ws.onopen = () => {
         opened = true;
+        clearWsTimeout();
         coop.status = 'connected';
         coop.error = '';
         coop.pingTimer = 0.2;
@@ -912,7 +949,11 @@
       };
       ws.onmessage = e => {
         let msg;
-        try { msg = JSON.parse(e.data); } catch { return; }
+        if (e && e.parsed) {
+          msg = e.parsed;
+        } else {
+          try { msg = JSON.parse(e.data); } catch { return; }
+        }
         if (!msg || !msg.t) return;
         if (msg.t === 'pong') {
           if (typeof msg.ts === 'number') coop.pingMs = max(1, round(performance.now() - msg.ts));
@@ -930,6 +971,7 @@
           coop.slot = msg.slot;
           coop.host = msg.host;
           coop.token = msg.token || coop.token;
+          coop.lastSnapSeq = 0;
           coop.error = '';
           return;
         }
@@ -937,11 +979,16 @@
           coopCloseSocket(true);
           return;
         }
+        if (msg.t === 'ev') {
+          applyCoopEvents(msg.ev);
+          return;
+        }
         if (msg.t === 'snap') {
           applyCoopSnap(msg);
         }
       };
       ws.onerror = () => {
+        clearWsTimeout();
         if (!opened && !useFirebase && window.HeliosFirebaseCoop) {
           coopConnect(onOpen, true);
           return;
@@ -952,6 +999,7 @@
         }
       };
       ws.onclose = () => {
+        clearWsTimeout();
         if (coop.ws !== ws) return;
         coop.ws = null;
         if (!opened && !useFirebase && window.HeliosFirebaseCoop) {
@@ -985,7 +1033,24 @@
       coopConnect(() => coopSend({ t: 'join', code, name: coop.name, token: tokenOverride || '' }));
     }
 
+    function isLocalCoopHost() {
+      return Boolean(coop.ws && typeof coop.ws.hostFrame === 'function' && coop.ws.role === 'host');
+    }
+
     function applyCoopSnap(s) {
+      // Drop stale out-of-order packets arriving on unordered WebRTC state channel
+      if (s.mode === 'play' && mode === 'play' && typeof s.seq === 'number') {
+        if (s.seq < coop.lastSnapSeq) return;
+        coop.lastSnapSeq = s.seq;
+      } else if (typeof s.seq === 'number') {
+        coop.lastSnapSeq = s.seq;
+      }
+
+      const localHost = isLocalCoopHost();
+      if (coop.ws && coop.ws.transport) {
+        coop.transport = coop.ws.transport === 'relay' ? 'RELAY' : coop.ws.transport === 'webrtc' ? 'P2P' : (localHost ? 'HOST' : coop.transport);
+      }
+
       coop.active = true;
       coop.code = s.code;
       coop.slot = s.slot;
@@ -999,22 +1064,44 @@
       remain = s.remain;
       score = s.score;
       combo = s.combo;
-      clock = s.clock;
+      // Soft-sync clock so Orbit Blades & animations stay buttery 60fps without snapping
+      if (localHost || s.mode !== 'play' || abs(s.clock - clock) > 0.25) {
+        clock = s.clock;
+      } else {
+        clock += (s.clock - clock) * 0.35;
+      }
       if (score > read('score')) save('score', score);
       if (wave > read('deep')) save('deep', wave);
 
       const me = coop.pilots[s.slot] || coop.pilots[0];
       const other = coop.pilots[s.slot === 0 ? 1 : 0] || null;
-      coop.wingman = (other && other.con) ? other : null;
+      const prevWm = coop.wingman;
+      if (other && other.con) {
+        if (!localHost && prevWm && s.mode === 'play' && hypot(other.x - prevWm.x, other.y - prevWm.y) < 110) {
+          other.x = prevWm.x + (other.x - prevWm.x) * 0.48;
+          other.y = prevWm.y + (other.y - prevWm.y) * 0.48;
+        }
+        coop.wingman = other;
+      } else {
+        coop.wingman = null;
+      }
 
       if (me) {
-        if (!p) {
+        if (!p || localHost || s.mode !== 'play') {
           p = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, h: me.h, max: me.max, sh: me.sh, maxSh: me.maxSh, cd: me.cd, inv: me.inv, dash: me.dash, over: me.over };
         } else {
+          // Smooth client-side prediction reconciliation (no rubberband tug on normal movement)
           const jump = hypot(me.x - p.x, me.y - p.y);
-          if (jump > 90 || s.mode !== 'play') { p.x = me.x; p.y = me.y; }
-          else { p.x += (me.x - p.x) * 0.62; p.y += (me.y - p.y) * 0.62; }
-          p.vx = me.vx; p.vy = me.vy;
+          if (jump > 115 || me.dash > 0 || me.down) {
+            p.x = me.x; p.y = me.y;
+            p.vx = me.vx; p.vy = me.vy;
+          } else if (jump > 3.5) {
+            const blend = jump > 36 ? 0.38 : 0.22;
+            p.x += (me.x - p.x) * blend;
+            p.y += (me.y - p.y) * blend;
+            p.vx += (me.vx - p.vx) * 0.35;
+            p.vy += (me.vy - p.vy) * 0.35;
+          }
           p.h = me.h; p.max = me.max;
           p.sh = me.sh; p.maxSh = me.maxSh;
           p.cd = me.cd; p.inv = me.inv; p.dash = me.dash;
@@ -1036,7 +1123,7 @@
         }
         unlockedSyn = new Set(me.syn || []);
         SYNERGIES.forEach((sy, idx) => { if (unlockedSyn.has(sy.id)) markBit('seen_syns', idx); });
-        drones = (me.dr || []).map(d => ({ x: d[0], y: d[1], a: d[2] }));
+        drones = (me.dr || []).map(d => ({ x: d[0], y: d[1], a: d[2], vx: d[3] || 0, vy: d[4] || 0 }));
         turrets = (me.tu || []).map(tr => ({ x: tr[0], y: tr[1], a: tr[2] }));
         if (me.draft) {
           draftKind = me.draft.kind;
@@ -1046,37 +1133,48 @@
         }
       }
 
-      foes = (s.foes || []).map(f => ({
-        x: f[0], y: f[1], h: f[2], max: f[3], sh: f[4], maxSh: f[5],
-        type: f[6], boss: Boolean(f[7]), r: f[8], col: f[9], a: f[10], age: f[11],
-        flash: f[12] ? 0.08 : 0, slow: f[13] ? 0.2 : 0, aimLock: f[14], lockAngle: f[15],
-        variant: f[16] || 0, lunge: f[17] || 0, vuln: 0
-      }));
+      // ID-matched enemy reconciliation eliminates 30Hz snap pops on remote clients
+      let prevFoeMap = null;
+      if (!localHost && s.mode === 'play' && foes.length > 0) {
+        prevFoeMap = new Map();
+        for (let i = 0; i < foes.length; i++) {
+          if (foes[i].id) prevFoeMap.set(foes[i].id, foes[i]);
+        }
+      }
+      foes = (s.foes || []).map(f => {
+        const fid = f[18] || 0;
+        let fx = f[0], fy = f[1];
+        if (prevFoeMap && fid) {
+          const prev = prevFoeMap.get(fid);
+          if (prev && hypot(fx - prev.x, fy - prev.y) < 95) {
+            fx = prev.x + (fx - prev.x) * 0.55;
+            fy = prev.y + (fy - prev.y) * 0.55;
+          }
+        }
+        return {
+          x: fx, y: fy, h: f[2], max: f[3], sh: f[4], maxSh: f[5],
+          type: f[6], boss: Boolean(f[7]), r: f[8], col: f[9], a: f[10], age: f[11],
+          flash: f[12] ? 0.08 : 0, slow: f[13] ? 0.2 : 0, aimLock: f[14], lockAngle: f[15],
+          variant: f[16] || 0, lunge: f[17] || 0, vuln: 0,
+          id: fid, vx: f[19] || 0, vy: f[20] || 0
+        };
+      });
       shots = (s.shots || []).map(b => ({
-        x: b[0], y: b[1], a: b[2], homing: Boolean(b[3]), kind: b[4], col: b[5] || null
+        x: b[0], y: b[1], a: b[2], homing: Boolean(b[3]), kind: b[4], col: b[5] || null,
+        speed: b[6] || (b[3] ? 540 : 840)
       }));
       haz = (s.haz || []).map(b => ({
-        x: b[0], y: b[1], a: b[2], r: b[3], col: b[4], lance: Boolean(b[5]), chilled: b[6] ? 0.2 : 0
+        x: b[0], y: b[1], a: b[2], r: b[3], col: b[4], lance: Boolean(b[5]), chilled: b[6] ? 0.2 : 0,
+        v: b[7] || 200
       }));
       wells = (s.wells || []).map(w => ({ x: w[0], y: w[1], r: w[2], l: w[3], maxL: w[4] }));
       trails = (s.trails || []).map(tr => ({ x: tr[0], y: tr[1], r: tr[2], l: tr[3], maxL: tr[4] }));
       mines = (s.mines || []).map(m => ({ x: m[0], y: m[1], arm: m[2] ? 0 : 0.3 }));
-      orbs = (s.orbs || []).map(o => ({ x: o[0], y: o[1] }));
+      orbs = (s.orbs || []).map(o => ({ x: o[0], y: o[1], vx: o[2] || 0, vy: o[3] || 0 }));
       beams = (s.beams || []).map(bm => ({ x1: bm[0], y1: bm[1], x2: bm[2], y2: bm[3], w: bm[4], col: bm[5], l: bm[6], maxL: bm[7] }));
       coop.tethers = (s.tethers || []).map(te => ({ x1: te[0], y1: te[1], x2: te[2], y2: te[3] }));
 
-      if (Array.isArray(s.ev)) {
-        for (const ev of s.ev) {
-          if (ev.k === 'b') burst(ev.x, ev.y, ev.c, ev.n, ev.v, ev.s);
-          else if (ev.k === 'r') shockwave(ev.x, ev.y, ev.r, ev.c, ev.w, ev.l);
-          else if (ev.k === 'a') boltArc(ev.x1, ev.y1, ev.x2, ev.y2, ev.c);
-          else if (ev.k === 'p') popText(ev.x, ev.y, ev.s, ev.c, ev.z);
-          else if (ev.k === 'sfx') sound(ev.f, ev.d, ev.t, ev.v, ev.e);
-          else if (ev.k === 'ch') chord(ev.f, ev.d, ev.t, ev.v);
-          else if (ev.k === 'say') say(ev.s);
-          else if (ev.k === 'syn') { synNotice = ev.s; synTtl = 3.8; }
-        }
-      }
+      applyCoopEvents(s.ev);
 
       // Sync mode smoothly without kicking user out of Codex or non-blocking Co-op Pause menu
       const nextMode = s.mode === 'lobby' ? 'coop' : s.mode;
@@ -1106,16 +1204,11 @@
           coopSend({ t: 'ping', ts: performance.now() });
         }
       }
-      if (!coop.active || mode !== 'play' || !p) return;
 
-      // Smooth 60fps extrapolation between 20Hz authoritative snapshots
-      if (!coop.myDown) {
-        p.x = clamp(p.x + p.vx * dt * 0.55, 22, 1258);
-        p.y = clamp(p.y + p.vy * dt * 0.55, 92, 640);
-      }
-      if (coop.wingman && !coop.wingman.down) {
-        coop.wingman.x = clamp(coop.wingman.x + coop.wingman.vx * dt * 0.55, 22, 1258);
-        coop.wingman.y = clamp(coop.wingman.y + coop.wingman.vy * dt * 0.55, 92, 640);
+      const localHost = isLocalCoopHost();
+      if (!coop.active || mode !== 'play' || !p) {
+        if (localHost && coop.ws && coop.ws.room) coop.ws.hostFrame(dt);
+        return;
       }
 
       aim = atan2(my - p.y, mx - p.x);
@@ -1123,12 +1216,91 @@
       const iy = +!!keys.KeyS - +!!keys.KeyW;
       const fireHeld = Boolean(held || keys.KeyJ);
       const sig = ix + ',' + iy + ',' + (fireHeld ? 1 : 0);
+      const aimMoved = abs(aim - coop.lastAimSent) > 0.015;
+
+      // On local Firebase Host: feed input directly and step CoopRoom at locked 60Hz (zero lag!)
+      if (localHost) {
+        coopSend({ t: 'in', ix, iy, aim: round(aim * 1000) / 1000, held: fireHeld });
+        coop.ws.hostFrame(dt);
+        return;
+      }
+
+      // Remote client (WS or P2P/Relay Guest): send inputs at up to 60Hz when active, 20Hz idle
       coop.inTimer -= dt;
-      if (coop.inTimer <= 0 || sig !== coop.lastSig) {
-        coop.inTimer = 0.033;
+      if (sig !== coop.lastSig || (aimMoved && coop.inTimer <= 0) || coop.inTimer <= -0.034) {
+        coop.inTimer = 0.016;
         coop.lastSig = sig;
+        coop.lastAimSent = aim;
         coopSend({ t: 'in', ix, iy, aim: round(aim * 1000) / 1000, held: fireHeld });
       }
+
+      // Full 60 FPS Client-Side Prediction & Entity Extrapolation between 30Hz authoritative snapshots
+      clock += dt;
+
+      // 1. Local pilot: exact solo movement physics for crisp zero-lag feel
+      if (!coop.myDown) {
+        if (p.dash <= 0) {
+          const sh = curShip();
+          const spd = (overTimer > 0 ? 345 : 296) * sh.speedMult / max(1, hypot(ix, iy));
+          if (hypot(p.vx, p.vy) > 440) { p.vx *= 0.32; p.vy *= 0.32; }
+          p.vx += (ix * spd - p.vx) * dt * 13.5;
+          p.vy += (iy * spd - p.vy) * dt * 13.5;
+        }
+        p.x = clamp(p.x + p.vx * dt, 22, 1258);
+        p.y = clamp(p.y + p.vy * dt, 92, 640);
+        if (p.dash > 0) p.dash = max(0, p.dash - dt);
+        if (p.cd > 0) p.cd = max(0, p.cd - dt);
+        if (p.inv > 0) p.inv = max(0, p.inv - dt);
+      }
+
+      // 2. Wingman & wingman drones
+      if (coop.wingman && !coop.wingman.down) {
+        coop.wingman.x = clamp(coop.wingman.x + coop.wingman.vx * dt, 22, 1258);
+        coop.wingman.y = clamp(coop.wingman.y + coop.wingman.vy * dt, 92, 640);
+        if (Array.isArray(coop.wingman.dr)) {
+          for (const d of coop.wingman.dr) {
+            if (d.length >= 5) {
+              d[0] = clamp(d[0] + d[3] * dt, 18, 1262);
+              d[1] = clamp(d[1] + d[4] * dt, 88, 646);
+            }
+          }
+        }
+      }
+
+      // 3. Own drones & nano-orbs
+      for (const d of drones) {
+        d.x = clamp(d.x + (d.vx || 0) * dt, 18, 1262);
+        d.y = clamp(d.y + (d.vy || 0) * dt, 88, 646);
+      }
+      for (const o of orbs) {
+        o.x = clamp(o.x + (o.vx || 0) * dt, 20, 1260);
+        o.y = clamp(o.y + (o.vy || 0) * dt, 88, 646);
+      }
+
+      // 4. All enemies (velocity extrapolated at 60Hz!)
+      for (const e of foes) {
+        e.age += dt;
+        if (e.flash > 0) e.flash = max(0, e.flash - dt);
+        if (e.aimLock > 0) e.aimLock = max(0, e.aimLock - dt);
+        if (e.vx || e.vy) {
+          e.x = clamp(e.x + e.vx * dt, 22, 1258);
+          e.y = clamp(e.y + e.vy * dt, 92, 638);
+        }
+      }
+
+      // 5. All player shots & enemy hazards (extrapolated along heading & speed at 60Hz!)
+      for (const b of shots) {
+        b.x += cos(b.a) * (b.speed || 840) * dt;
+        b.y += sin(b.a) * (b.speed || 840) * dt;
+      }
+      for (const b of haz) {
+        b.x += cos(b.a) * (b.v || 200) * dt;
+        b.y += sin(b.a) * (b.v || 200) * dt;
+      }
+
+      // 6. Smooth zone life decay
+      for (const w of wells) w.l = max(0, w.l - dt);
+      for (const tr of trails) tr.l = max(0, tr.l - dt);
     }
 
     // Codex UI state (5 Tabs: 0 Mods, 1 Synergies, 2 Gear, 3 Hostiles, 4 Systems)

@@ -1,8 +1,8 @@
 'use strict';
 
 // Server/Host-authoritative 2-Player Online Co-op Engine for Helios Breach.
-// Runs in Node.js (serve.js) OR directly in the Host browser (Firebase P2P/RTDB) at 30Hz physics,
-// broadcasting compact 20Hz snapshots + immediate VFX/SFX events to connected pilots.
+// Runs in Node.js (serve.js) OR directly in the Host browser (Firebase P2P/RTDB) at 60Hz physics,
+// broadcasting compact 30Hz snapshots + reliable VFX/SFX events to connected pilots.
 (function (root) {
 
 const { sin, cos, abs, hypot, atan2, min, max, floor, round, random } = Math;
@@ -14,6 +14,7 @@ const rnd = (a = 0, b = 1) => a + random() * (b - a);
 const pick = a => a[floor(random() * a.length)];
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 const r1 = n => Math.round(n * 10) / 10;
+const r2 = n => Math.round(n * 100) / 100;
 
 const ACCENT = '#ffb84d';
 const CYAN = '#4ef2ff';
@@ -199,6 +200,7 @@ class CoopRoom {
     this.clock = 0;
     this.t = 0;
     this.nextFoeId = 1;
+    this.snapSeq = 0;
   }
 
   connectedPilots() {
@@ -1365,8 +1367,9 @@ class CoopRoom {
       if (!targetP) continue;
       const a = e.a = atan2(targetP.y - e.y, targetP.x - e.x);
       const d = dist(targetP, e);
-      if (e.age < 0.52) continue;
+      if (e.age < 0.52) { e.vx = 0; e.vy = 0; continue; }
 
+      const ox = e.x, oy = e.y;
       const slowMult = e.slow > 0 ? 0.52 : 1;
 
       if (e.type === 5 && e.lunge > 0) {
@@ -1405,6 +1408,8 @@ class CoopRoom {
         e.x = clamp(e.x + cos(a) * baseSpeed * dt, 22, 1258);
         e.y = clamp(e.y + sin(a) * baseSpeed * dt, 92, 638);
       }
+      e.vx = dt > 0.0005 ? (e.x - ox) / dt : 0;
+      e.vy = dt > 0.0005 ? (e.y - oy) / dt : 0;
 
       const shoot = (ang, spd, col = RED, r = 6, extra = null) => {
         if (this.haz.length >= 220) this.haz.shift();
@@ -1450,6 +1455,7 @@ class CoopRoom {
         const ang = rnd(0, tau);
         e.x = clamp(targetP.x + cos(ang) * 195, 42, 1238);
         e.y = clamp(targetP.y + sin(ang) * 195, 108, 622);
+        e.vx = 0; e.vy = 0;
         this.shockwave(e.x, e.y, 58, '#e85cff', 2.4, 0.3);
         const ba = atan2(targetP.y - e.y, targetP.x - e.x);
         shoot(ba - 0.14, 245, '#e85cff', 6);
@@ -1574,6 +1580,7 @@ class CoopRoom {
         }
       }
       const spd = (b.speed || (b.homing ? 540 : 840)) * (b.homing ? 1 : spdBoost);
+      b.curSpd = spd;
       b.x += cos(b.a) * spd * dt;
       b.y += sin(b.a) * spd * dt;
       b.l -= dt;
@@ -1665,8 +1672,9 @@ class CoopRoom {
         }
       }
       const spdMult = b.chilled > 0 ? 0.55 : 1;
-      b.x += cos(b.a) * b.v * spdMult * dt;
-      b.y += sin(b.a) * b.v * spdMult * dt;
+      b.curSpd = b.v * spdMult;
+      b.x += cos(b.a) * b.curSpd * dt;
+      b.y += sin(b.a) * b.curSpd * dt;
       if (b.mortar > 0) {
         b.mortar -= dt;
         if (b.mortar <= 0) {
@@ -1706,6 +1714,7 @@ class CoopRoom {
   getSnapshot(forSlot, events) {
     return {
       t: 'snap',
+      seq: ++this.snapSeq,
       code: this.code,
       slot: forSlot,
       host: this.hostSlot,
@@ -1718,7 +1727,7 @@ class CoopRoom {
       remain: this.remain,
       score: this.score,
       combo: this.combo,
-      clock: r1(this.clock),
+      clock: round(this.clock * 1000) / 1000,
       pilots: this.pilots.map(p => ({
         slot: p.slot,
         con: p.connected,
@@ -1726,13 +1735,13 @@ class CoopRoom {
         col: p.tagCol,
         x: r1(p.x), y: r1(p.y),
         vx: r1(p.vx), vy: r1(p.vy),
-        aim: r1(p.aim),
+        aim: r2(p.aim),
         h: round(p.h), max: round(p.max),
         sh: round(p.sh), maxSh: round(p.maxSh),
-        cd: r1(max(0, p.cd)), inv: r1(max(0, p.inv)), dash: r1(max(0, p.dash)),
-        over: round(p.over), overT: r1(max(0, p.overTimer)),
-        bf: r1(p.bladeFlare),
-        down: p.downed, rev: r1(p.reviveProg),
+        cd: r2(max(0, p.cd)), inv: r2(max(0, p.inv)), dash: r2(max(0, p.dash)),
+        over: round(p.over), overT: r2(max(0, p.overTimer)),
+        bf: r2(p.bladeFlare),
+        down: p.downed, rev: r2(p.reviveProg),
         w: p.weaponId, s: p.shipId,
         dc: p.draftCount,
         dd: p.draftDone,
@@ -1747,26 +1756,29 @@ class CoopRoom {
           done: p.draftDone,
           rerolls: p.rerolls
         } : undefined,
-        dr: p.drones.map(d => [r1(d.x), r1(d.y), r1(d.a)]),
-        tu: p.turrets.map(t => [r1(t.x), r1(t.y), r1(t.a)])
+        dr: p.drones.map(d => [r1(d.x), r1(d.y), r2(d.a), round(d.vx || 0), round(d.vy || 0)]),
+        tu: p.turrets.map(t => [r1(t.x), r1(t.y), r2(t.a)])
       })),
       foes: this.foes.map(e => [
         r1(e.x), r1(e.y), round(e.h), round(e.max), round(e.sh), round(e.maxSh),
-        e.type, e.boss ? 1 : 0, e.r, e.col, r1(e.a), r1(e.age),
-        e.flash > 0 ? 1 : 0, e.slow > 0 ? 1 : 0, e.aimLock > 0 ? r1(e.aimLock) : 0, r1(e.lockAngle || 0),
-        e.variant || 0, e.lunge > 0 ? 1 : 0
+        e.type, e.boss ? 1 : 0, e.r, e.col, r2(e.a), r2(e.age),
+        e.flash > 0 ? 1 : 0, e.slow > 0 ? 1 : 0, e.aimLock > 0 ? r2(e.aimLock) : 0, r2(e.lockAngle || 0),
+        e.variant || 0, e.lunge > 0 ? 1 : 0,
+        e.id, round(e.vx || 0), round(e.vy || 0)
       ]),
       shots: this.shots.map(b => [
-        r1(b.x), r1(b.y), r1(b.a), b.homing ? 1 : 0, b.kind, b.col || ''
+        r1(b.x), r1(b.y), r2(b.a), b.homing ? 1 : 0, b.kind, b.col || '',
+        round(b.curSpd || b.speed || (b.homing ? 540 : 840))
       ]),
       haz: this.haz.map(b => [
-        r1(b.x), r1(b.y), r1(b.a), b.r, b.col, b.lance ? 1 : 0, b.chilled > 0 ? 1 : 0
+        r1(b.x), r1(b.y), r2(b.a), b.r, b.col, b.lance ? 1 : 0, b.chilled > 0 ? 1 : 0,
+        round(b.curSpd || b.v || 200)
       ]),
-      wells: this.wells.map(w => [r1(w.x), r1(w.y), round(w.r), r1(w.l), r1(w.maxL)]),
-      trails: this.trails.map(tr => [r1(tr.x), r1(tr.y), round(tr.r), r1(tr.l), r1(tr.maxL)]),
+      wells: this.wells.map(w => [r1(w.x), r1(w.y), round(w.r), r2(w.l), r1(w.maxL)]),
+      trails: this.trails.map(tr => [r1(tr.x), r1(tr.y), round(tr.r), r2(tr.l), r1(tr.maxL)]),
       mines: this.mines.map(m => [r1(m.x), r1(m.y), m.arm <= 0 ? 1 : 0]),
-      orbs: this.orbs.map(o => [r1(o.x), r1(o.y)]),
-      beams: this.beams.map(bm => [r1(bm.x1), r1(bm.y1), r1(bm.x2), r1(bm.y2), bm.w, bm.col, r1(bm.l), r1(bm.maxL)]),
+      orbs: this.orbs.map(o => [r1(o.x), r1(o.y), round(o.vx || 0), round(o.vy || 0)]),
+      beams: this.beams.map(bm => [r1(bm.x1), r1(bm.y1), r1(bm.x2), r1(bm.y2), bm.w, bm.col, r2(bm.l), r2(bm.maxL)]),
       tethers: this.tethers.map(te => [r1(te.x1), r1(te.y1), r1(te.x2), r1(te.y2)]),
       ev: events
     };
