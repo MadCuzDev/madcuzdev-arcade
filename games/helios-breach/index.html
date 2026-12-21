@@ -734,11 +734,12 @@
       ['Overdrive Core', '+1.6s Overdrive & pulsing novas', 'Starts every breach +20% Q charged.', accent],
       ['Vortex Magnet', 'Kills drop magnetic nano-orbs', 'Orbs heal, charge Q & grant Fury.', violet],
       ['Twin Rearguns', '+2 synchronized rear/flank bolts', 'Covers your flank while kiting.', cyan],
-      ['Null Core', 'Disables gun · +85% all other dmg', '+35% autonomous speed & 620px Null Ray.', '#e879f9']
+      ['Null Core', 'Disables gun · +85% all other dmg', '+35% autonomous speed & 620px Null Ray.', '#e879f9'],
+      ['Righteous Fire', 'Blazing aura burns foes & drains you', 'Scales w/ Max Hull+Shield · +15% all dmg/stack.', '#ff6d28']
     ];
     const caps = [
       4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
-      4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1
+      4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1, 4
     ];
     const ENDLESS_MODS = [1, 4, 5, 14];
     const NULL_DEAD_MODS = [0, 12, 14, 23];
@@ -1102,6 +1103,12 @@
         detail: 'Permanently disables primary weapon firing (LMB/Auto-Fire, Twin Rearguns & Solar Lance) to massively supercharge all autonomous systems and ignite a built-in 620px passive Null Ray.',
         stats: [['Non-Weapon Dmg', '+85% global multiplier (×1.85)'], ['Auto Cadence', '+35% faster drones, turrets, seekers & CDs'], ['Passive Emitter', '620px auto Null Ray (every 0.48s)'], ['Max Stacks', '1 (Unique Keystone)']],
         tip: 'Build-defining autonomous keystone: dominates with Architect, Slammer Wing, Phantom Turret, Seeker Swarm, Orbit Blades, Cryo Halo, and Blink Nova.'
+      },
+      {
+        role: 'Aura / Burn', endless: false,
+        detail: 'Engulfs your ship in a scorching ring of solar fire that continuously burns all nearby hostiles based on your Max Hull + Max Shield while granting +15% global damage per stack—at the cost of steady self-burn down to 1 HP.',
+        stats: [['Burn Radius', '145px + 22px per stack (max 233px)'], ['Burn Scaling', '6/s · base + (27%–80% Max Hull+SH)/s'], ['Global Dmg Buff', '+15% all damage per stack while active'], ['Self-Burn Cost', '8–15.5/s (SH first, stops at 1 HP)']],
+        tip: 'Out-sustain the self-burn with Aegis Capacitor (shield regen runs through RF!), Solar Siphon, Vortex Magnet, or Valkyrie—and stack Max Hull/Shield + Null Core for absurd burn DPS.'
       }
     ];
 
@@ -2116,7 +2123,7 @@
         sh: sh.shield, maxSh: sh.shield, shDelay: 0,
         cd: 0, inv: 1.2, dash: 0, fire: 0, seek: 1,
         wellCd: 1.2, mineCd: 1.4, trailCd: 0,
-        pdCd: 0.8, frostCd: 0.9, nullCd: 0.15,
+        pdCd: 0.8, frostCd: 0.9, nullCd: 0.15, rfTick: 0,
         volleyNum: 0, fury: 0, overPulse: 0, beamHeat: 0,
         over: 0 // 0..100 Q overdrive meter
       };
@@ -2519,6 +2526,8 @@
       if (mods[15] >= 4 && p && p.sh > 0) rawDmg *= 1.18;
       // Keystone: Null Core (primary weapon disabled -> +85% damage to ALL non-weapon sources!)
       if (mods[24] > 0) rawDmg *= 1.85;
+      // Righteous Fire global "More Damage" multiplier while burning (+15%/stack)
+      if (mods[25] > 0 && p && (p.sh > 0 || p.h > 1.01)) rawDmg *= (1 + 0.15 * mods[25]);
 
       const critChance = min(.95, mods[10] * .20 + curShip().critBonus + critBonus);
       const isCrit = forceCrit || (critChance > 0 && random() < critChance);
@@ -3244,6 +3253,40 @@
             if (dist2(p, e) < lim * lim) {
               damage(e, 34 + mods[17] * 18 + mods[15] * 12, false, cyan, true);
               burst(e.x, e.y, cyan, 3, 100);
+            }
+          }
+        }
+      }
+
+      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield!)
+      if (mods[25] > 0) {
+        const rfLv = mods[25];
+        const rfActive = p.sh > 0 || p.h > 1.01;
+        if (rfActive) {
+          // Self-burn drains Shield first (without resetting shDelay so shield regen can sustain RF!), then Hull down to 1 HP
+          const selfBurn = (5.5 + rfLv * 2.5) * dt;
+          if (p.sh > 0) {
+            const shDrain = min(p.sh, selfBurn);
+            p.sh -= shDrain;
+            const rem = selfBurn - shDrain;
+            if (rem > 0) p.h = max(1, p.h - rem);
+          } else {
+            p.h = max(1, p.h - selfBurn);
+          }
+          // Burn all hostiles inside the ring 6x/sec (scales off Max Hull + Max Shield!)
+          p.rfTick = (p.rfTick || 0) - dt;
+          if (p.rfTick <= 0) {
+            p.rfTick = 1 / 6;
+            const rfR = 145 + rfLv * 22;
+            const poolScale = (p.max + p.maxSh) * (0.045 + 0.022 * rfLv);
+            const tickDmg = (10 + rfLv * 7 + poolScale) * (overTimer > 0 ? 1.25 : 1);
+            for (const e of foes) {
+              if (e.h <= 0) continue;
+              const lim = rfR + e.r;
+              if (dist2(p, e) < lim * lim) {
+                damage(e, tickDmg, false, '#ff6d28', true);
+                if (random() < .35) burst(e.x, e.y, '#ff6d28', 2, 85);
+              }
             }
           }
         }
@@ -4484,6 +4527,49 @@
         drawCryoHalo(coop.wingman.x, coop.wingman.y, coop.wingman.m17, (coop.wingman.syn || []).includes('solarFortress') && coop.wingman.sh > 0, 0.8);
       }
 
+      // Righteous Fire blazing solar ring (batched arc segments — zero setLineDash lag!)
+      const drawRighteousFire = (rx, ry, lvl, active, alphaScale = 1) => {
+        const rfR = 145 + lvl * 22;
+        c.save();
+        c.globalAlpha = alphaScale * (active ? 1 : 0.28);
+        dot(rx, ry, rfR, active ? '#ff591c18' : '#ff591c08');
+        const pulse = active ? sin(t * 9) * 2.5 : 0;
+        const rOut = rfR + pulse;
+        // Blazing outer corona ring + segmented solar flame tongues
+        dot(rx, ry, rOut, null, active ? '#ff6d28cc' : '#ff6d2855', active ? 2.6 : 1.2);
+        if (active) {
+          const segs = 14;
+          const step = tau / segs;
+          const rot = -t * 0.65;
+          c.beginPath();
+          for (let i = 0; i < segs; i++) {
+            const a0 = rot + i * step;
+            const rSeg = rfR * 0.94 + sin(t * 7 + i * 1.9) * 5;
+            c.moveTo(rx + cos(a0) * rSeg, ry + sin(a0) * rSeg);
+            c.arc(rx, ry, rSeg, a0, a0 + step * 0.52);
+          }
+          paint(null, '#ffd26acc', 2.2);
+          if (gfxQ >= 45) {
+            const rIn = rfR * 0.64;
+            c.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const a0 = t * 0.45 + i * (tau / 8);
+              c.moveTo(rx + cos(a0) * rIn, ry + sin(a0) * rIn);
+              c.arc(rx, ry, rIn, a0, a0 + 0.34);
+            }
+            paint(null, '#ff8b3d44', 1.4);
+          }
+        }
+        c.restore();
+        if (active) bRing(rx, ry, rOut, '#ff6d28', 3.4, 0.55 * alphaScale);
+      };
+      if (mods[25] > 0 && !coop.myDown) {
+        drawRighteousFire(p.x, p.y, mods[25], p.sh > 0 || p.h > 1.01, 1);
+      }
+      if (coop.active && coop.wingman && !coop.wingman.down && coop.wingman.m25 > 0) {
+        drawRighteousFire(coop.wingman.x, coop.wingman.y, coop.wingman.m25, coop.wingman.sh > 0 || coop.wingman.h > 1.01, 0.8);
+      }
+
       // Volatile Mines
       for (const m of mines) {
         const armed = m.arm <= 0;
@@ -5185,6 +5271,13 @@
         dot(x, y, 13.5 * sc, '#050814', white, max(1.1, 1.6 * sc));
         line(x - 19 * sc, y + 19 * sc, x + 19 * sc, y - 19 * sc, col, max(1.4, 2.4 * sc));
         dot(x, y, 4.2 * sc, col);
+        return;
+      }
+      if (k === 25) {
+        // Righteous Fire: blazing double solar ring + incandescent white-gold core
+        dot(x, y, 28 * sc, '#ff591c22', '#ff6d28', max(1.6, 2.6 * sc));
+        ringPoly(x, y, 21 * sc, 8, -t * .85, null, accent, max(1.2, 1.8 * sc));
+        dot(x, y, 10 * sc, accent, white, max(1, 1.4 * sc));
         return;
       }
       ringPoly(x, y, 30 * sc, 6, t * .38 + k * .2, null, col, max(1.2, 2 * sc));

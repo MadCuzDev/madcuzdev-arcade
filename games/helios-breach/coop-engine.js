@@ -25,7 +25,7 @@ const EMERALD = '#4df5a8';
 
 const CAPS = [
   4, 6, 5, 5, 6, 5, 5, 5, 5, 4, 4, 4,
-  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1
+  4, 4, 5, 4, 5, 4, 4, 4, 5, 4, 4, 4, 1, 4
 ];
 const ENDLESS_MODS = [1, 4, 5, 14];
 const NULL_DEAD_MODS = [0, 12, 14, 23];
@@ -168,6 +168,7 @@ function createPilot(slot) {
     pdCd: 0.8,
     frostCd: 0.9,
     nullCd: 0.15,
+    rfTick: 0,
     volleyNum: 0,
     beamHeat: 0,
     fury: 0,
@@ -312,7 +313,7 @@ class CoopRoom {
     p.h = sh.hull; p.max = sh.hull;
     p.sh = sh.shield; p.maxSh = sh.shield; p.shDelay = 0;
     p.cd = 0; p.inv = 1.4; p.dash = 0; p.fire = 0; p.seek = 1;
-    p.wellCd = 1.2; p.mineCd = 1.4; p.trailCd = 0; p.pdCd = 0.8; p.frostCd = 0.9; p.nullCd = 0.15;
+    p.wellCd = 1.2; p.mineCd = 1.4; p.trailCd = 0; p.pdCd = 0.8; p.frostCd = 0.9; p.nullCd = 0.15; p.rfTick = 0;
     p.volleyNum = 0; p.beamHeat = 0; p.fury = 0; p.overPulse = 0;
     p.over = 0; p.overTimer = 0; p.bladeFlare = 0;
     p.downed = false; p.reviveProg = 0;
@@ -807,6 +808,8 @@ class CoopRoom {
     if (p.mods[15] >= 4 && p.sh > 0) rawDmg *= 1.18;
     // Keystone: Null Core (primary weapon disabled -> +85% damage to all non-weapon sources!)
     if (p.mods[24] > 0) rawDmg *= 1.85;
+    // Righteous Fire global "More Damage" multiplier while burning (+15%/stack)
+    if (p.mods[25] > 0 && (p.sh > 0 || p.h > 1.01)) rawDmg *= (1 + 0.15 * p.mods[25]);
 
     const critChance = min(0.95, p.mods[10] * 0.20 + sh.critBonus + critBonus);
     const isCrit = forceCrit || (critChance > 0 && random() < critChance);
@@ -1465,6 +1468,35 @@ class CoopRoom {
             if (e.h > 0 && dist(p, e) < haloR + e.r) {
               this.damage(e, 34 + p.mods[17] * 18 + p.mods[15] * 12, p, false, CYAN, true);
               this.burst(e.x, e.y, CYAN, 4, 110);
+            }
+          }
+        }
+      }
+
+      // Righteous Fire (PoE-style self-immolating solar burn aura scaling with Max Hull + Max Shield!)
+      if (p.mods[25] > 0) {
+        const rfLv = p.mods[25];
+        if (p.sh > 0 || p.h > 1.01) {
+          const selfBurn = (5.5 + rfLv * 2.5) * dt;
+          if (p.sh > 0) {
+            const shDrain = min(p.sh, selfBurn);
+            p.sh -= shDrain;
+            const rem = selfBurn - shDrain;
+            if (rem > 0) p.h = max(1, p.h - rem);
+          } else {
+            p.h = max(1, p.h - selfBurn);
+          }
+          p.rfTick = (p.rfTick || 0) - dt;
+          if (p.rfTick <= 0) {
+            p.rfTick = 1 / 6;
+            const rfR = 145 + rfLv * 22;
+            const poolScale = (p.max + p.maxSh) * (0.045 + 0.022 * rfLv);
+            const tickDmg = (10 + rfLv * 7 + poolScale) * (p.overTimer > 0 ? 1.25 : 1);
+            for (const e of this.foes) {
+              if (e.h > 0 && dist(p, e) < rfR + e.r) {
+                this.damage(e, tickDmg, p, false, '#ff6d28', true);
+                if (random() < 0.35) this.burst(e.x, e.y, '#ff6d28', 2, 85);
+              }
             }
           }
         }
@@ -2175,7 +2207,7 @@ class CoopRoom {
         syn: Array.from(p.unlockedSyn),
         caps: Array.from(p.unlockedCaps),
         // Only send full mods + draft choices for the owning pilot (or compact mod counts for wingman rendering)
-        m11: p.mods[11], m17: p.mods[17], m21: p.mods[21],
+        m11: p.mods[11], m17: p.mods[17], m21: p.mods[21], m25: p.mods[25],
         mods: p.slot === forSlot ? p.mods : undefined,
         draft: (this.mode === 'draft' && p.slot === forSlot) ? {
           kind: p.draftKind,
