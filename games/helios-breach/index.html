@@ -103,9 +103,9 @@
     const bossGradCache = new Map();
     const btnGradCache = new Map();
     const hexAlphaCache = new Map();
-    let cFontCache = '', cAlignCache = '', cBaseCache = '';
+    let cFontCache = '';
     function resetCtxStateCache() {
-      cFontCache = ''; cAlignCache = ''; cBaseCache = '';
+      cFontCache = '';
     }
     const lowHullCv = document.createElement('canvas');
     lowHullCv.width = 256; lowHullCv.height = 144;
@@ -504,8 +504,8 @@
     function txt(s, x, y, z = 16, f = white, align = 'left', weight = 600, mono = false) {
       const fnt = weight + ' ' + z + 'px ' + (mono ? 'Consolas,monospace' : '"Segoe UI",Arial,sans-serif');
       if (cFontCache !== fnt) { c.font = fnt; cFontCache = fnt; }
-      if (cAlignCache !== align) { c.textAlign = align; cAlignCache = align; }
-      if (cBaseCache !== 'middle') { c.textBaseline = 'middle'; cBaseCache = 'middle'; }
+      c.textAlign = align;
+      c.textBaseline = 'middle';
       c.fillStyle = f;
       c.fillText(s, x, y);
     }
@@ -515,8 +515,8 @@
     function wrapTxt(s, x, y, maxW, lh = 21, z = 14, f = white, weight = 500, mono = false) {
       const fnt = weight + ' ' + z + 'px ' + (mono ? 'Consolas,monospace' : '"Segoe UI",Arial,sans-serif');
       if (cFontCache !== fnt) { c.font = fnt; cFontCache = fnt; }
-      if (cAlignCache !== 'left') { c.textAlign = 'left'; cAlignCache = 'left'; }
-      if (cBaseCache !== 'middle') { c.textBaseline = 'middle'; cBaseCache = 'middle'; }
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
       c.fillStyle = f;
       const words = String(s).split(' ');
       let lineStr = '', cy = y;
@@ -5185,7 +5185,7 @@
 
       // Optical Bloom Post-Process Composite (crisp HDR arcade neon glow!)
       compositeBloom();
-      if (worldShaken) c.restore();
+      if (worldShaken) { c.restore(); cFontCache = ''; }
 
       // Cached HUD gradients + Brief Chromatic Impact Pulse (static vignette is pre-baked into skyPlay!)
       const cgHud = getCachedGrads();
@@ -5241,6 +5241,7 @@
           });
           if (lbl) tag(lbl, rx, ry - 14, col, 'center', 9);
           c.restore();
+          cFontCache = '';
           void px0; void py0;
         };
         if (coop.active && coop.wingman && coop.wingman.down && hypot(coop.wingman.x - p.x, coop.wingman.y - p.y) > 210) {
@@ -5482,6 +5483,7 @@
         c.shadowBlur = 22;
         txt(title.toUpperCase(), 70, 218, 72, white, 'left', 900);
         c.restore();
+        cFontCache = '';
       } else {
         txt(title.toUpperCase(), 70, 218, 72, white, 'left', 900);
       }
@@ -6104,6 +6106,7 @@
       }
 
       c.restore();
+      cFontCache = '';
       tag('LIVE TELEMETRY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
     }
 
@@ -6292,6 +6295,7 @@
       }
 
       c.restore();
+      cFontCache = '';
       tag('LIVE MASTERY PREVIEW', x + 14, y + h - 14, '#7f93b5', 'left', 10);
     }
 
@@ -6335,6 +6339,7 @@
         box(vx - 2, vy + vh - 24, vw + 4, 26, bg);
       }
       c.restore();
+      cFontCache = '';
 
       // Interactive slim scrollbar when content overflows
       if (maxS > 0) {
@@ -6442,11 +6447,11 @@
             const hasCapLink = CAPSTONES.some(cp => cp.mod === k);
 
             box(tx, ty, 201, 121, sel ? '#182642' : (hov ? '#131e36' : '#0d1527'), 11, sel ? col : (isPartner ? accent : (hov ? '#ffffff48' : '#ffffff1a')), sel ? 2 : (isPartner ? 1.6 : 1));
-            drawModEmblem(k, tx + 34, ty + 47, .54);
+            drawModEmblem(k, tx + 34, ty + 48, .54);
             drawItemTags(info, tx + 191, ty + 15, 'right', true);
 
-            txt(a[0], tx + 64, ty + 35, 13.5, white, 'left', 750);
-            tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 56, mut, 'left', 10.5);
+            txt(a[0], tx + 64, ty + 40, 13.5, white, 'left', 750);
+            tag(info.role + ' · ' + (info.endless ? '∞' : 'Cap ' + caps[k]), tx + 64, ty + 60, mut, 'left', 10.5);
 
             line(tx + 14, ty + 84, tx + 187, ty + 84, '#ffffff12', 1);
             if (isPartner) tag('★ PARTNER', tx + 14, ty + 102, accent, 'left', 10);
