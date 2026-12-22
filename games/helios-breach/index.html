@@ -99,9 +99,6 @@
     hexGridCv.width = W; hexGridCv.height = H;
     let hexGridReady = false;
     let cachedGrads = null;
-    const shipGradCache = new Map();
-    const bossGradCache = new Map();
-    const btnGradCache = new Map();
     const hexAlphaCache = new Map();
     let cFontCache = '';
     function resetCtxStateCache() {
@@ -176,9 +173,6 @@
         c = cv.getContext('2d', { alpha: false });
         c.setTransform(D, 0, 0, D, 0, 0);
         cachedGrads = null;
-        shipGradCache.clear();
-        bossGradCache.clear();
-        btnGradCache.clear();
         resetCtxStateCache();
       }
       if (skyReady) rebuildSkyPlay();
@@ -209,7 +203,7 @@
     // Palette
     const title = 'Helios Breach';
     const accent = '#ffb84d';
-    const cyan = '#4ef2ff';
+    const cyan = '#48f4eb';
     const white = '#f7faff';
     const mut = '#9eb0ca';
     const ink = '#090e1a';
@@ -217,8 +211,6 @@
     const violet = '#c678ff';
     const emerald = '#4df5a8';
 
-    const genre = '04   /   DYSON CORONA  •  SWARM ACTION ROGUELITE';
-    const cta = 'Breach corona   ↗';
     const intro = [
       'Endless solar breaches. Three unique Dyson Wardens.',
       'Draft your Weapon & Ship hull first — then stack mods or swap gear.',
@@ -264,15 +256,14 @@
       spr.width = 128; spr.height = 128;
       const rc = spr.getContext('2d');
       const rad = 52;
-      rc.strokeStyle = key + '40';
-      rc.lineWidth = 10;
-      rc.beginPath(); rc.arc(64, 64, rad, 0, tau); rc.stroke();
-      rc.strokeStyle = key;
-      rc.lineWidth = 3.2;
-      rc.beginPath(); rc.arc(64, 64, rad, 0, tau); rc.stroke();
-      rc.strokeStyle = '#ffffff88';
-      rc.lineWidth = 1.2;
-      rc.beginPath(); rc.arc(64, 64, rad * 0.92, 0, tau); rc.stroke();
+      rc.translate(64,64);
+      rc.strokeStyle=key+'66';rc.lineWidth=2;
+      rc.beginPath();rc.arc(0,0,rad,0,tau);rc.stroke();
+      for (let i=0;i<12;i++) {
+        rc.rotate(tau/12);
+        facet('M50 -13 L53 0 L50 12 L48 -3 Z',key,rc);
+        facet('M47 -11 L48 0 L46 7 Z','#ffffffbd',rc);
+      }
       ringSpriteCache.set(key, spr);
       return spr;
     }
@@ -284,76 +275,17 @@
       spr.width = 384; spr.height = 384;
       const hc = spr.getContext('2d');
       const cx = 192, cy = 192, R = 172;
-      hc.lineCap = 'round';
-      if (kind === 'cryo' || kind === 'cryo_sf') {
-        const sf = kind === 'cryo_sf';
-        hc.fillStyle = sf ? '#4ef2ff14' : '#4ef2ff0b';
-        hc.beginPath(); hc.arc(cx, cy, R, 0, tau); hc.fill();
-        if (sf) {
-          hc.strokeStyle = '#4ef2ff2e';
-          hc.lineWidth = 11;
-          hc.beginPath(); hc.arc(cx, cy, R, 0, tau); hc.stroke();
-        }
-        const segs = sf ? 16 : 12;
-        const step = tau / segs;
-        const span = step * (sf ? 0.68 : 0.56);
-        hc.strokeStyle = sf ? '#4ef2ffcc' : '#4ef2ff77';
-        hc.lineWidth = sf ? 3.0 : 2.1;
-        hc.beginPath();
-        for (let i = 0; i < segs; i++) {
-          const a0 = i * step;
-          hc.moveTo(cx + cos(a0) * R, cy + sin(a0) * R);
-          hc.arc(cx, cy, R, a0, a0 + span);
-        }
-        hc.stroke();
-        const ir = R * 0.72;
-        hc.strokeStyle = sf ? '#ffffff48' : '#4ef2ff2e';
-        hc.lineWidth = 1.6;
-        hc.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a0 = i * (tau / 8);
-          hc.moveTo(cx + cos(a0) * ir, cy + sin(a0) * ir);
-          hc.arc(cx, cy, ir, a0, a0 + 0.28);
-        }
-        hc.stroke();
-      } else {
-        const ep = kind === 'rf_ep';
-        const dim = kind === 'rf_dim' || kind === 'rf_ep_dim';
-        const mainCol = ep ? '#ff66b2' : '#ff6d28';
-        hc.fillStyle = dim ? '#ff591c09' : (ep ? '#e879f918' : '#ff591c18');
-        hc.beginPath(); hc.arc(cx, cy, R, 0, tau); hc.fill();
-        if (!dim) {
-          hc.strokeStyle = mainCol + '36';
-          hc.lineWidth = 12;
-          hc.beginPath(); hc.arc(cx, cy, R, 0, tau); hc.stroke();
-        }
-        hc.strokeStyle = dim ? mainCol + '55' : mainCol + 'd8';
-        hc.lineWidth = dim ? 1.8 : (ep ? 3.8 : 3.2);
-        hc.beginPath(); hc.arc(cx, cy, R, 0, tau); hc.stroke();
-        if (!dim) {
-          const segs = ep ? 16 : 14;
-          const step = tau / segs;
-          hc.strokeStyle = ep ? '#ffbe7acc' : '#ffd26acc';
-          hc.lineWidth = 2.8;
-          hc.beginPath();
-          for (let i = 0; i < segs; i++) {
-            const a0 = i * step;
-            const rSeg = R * (0.93 + (i % 2 ? 0.025 : -0.025));
-            hc.moveTo(cx + cos(a0) * rSeg, cy + sin(a0) * rSeg);
-            hc.arc(cx, cy, rSeg, a0, a0 + step * 0.52);
-          }
-          hc.stroke();
-          const rIn = R * 0.64;
-          hc.strokeStyle = ep ? '#e879f958' : '#ff8b3d48';
-          hc.lineWidth = 2.0;
-          hc.beginPath();
-          for (let i = 0; i < 8; i++) {
-            const a0 = i * (tau / 8);
-            hc.moveTo(cx + cos(a0) * rIn, cy + sin(a0) * rIn);
-            hc.arc(cx, cy, rIn, a0, a0 + 0.34);
-          }
-          hc.stroke();
-        }
+      const cold = kind.startsWith('cryo'), dim = kind.endsWith('_dim');
+      const col = cold ? cyan : kind.startsWith('rf_ep') ? '#ff66b2' : '#ff7c30';
+      hc.translate(cx,cy);
+      hc.beginPath(); hc.arc(0,0,R,0,tau);
+      hc.fillStyle = col+(cold?'09':'0e'); hc.fill();
+      hc.strokeStyle = col+(dim?'46':'8c'); hc.lineWidth=2; hc.stroke();
+      const count = kind==='cryo_sf'?24:cold?18:20;
+      for(let i=0;i<count;i++) {
+        hc.rotate(tau/count);
+        facet(cold ? 'M172 -26 L176 0 L172 25 L167 0 Z' : 'M171 -25 L174 12 L155 24 L166 3 Z',col+(dim?'48':'bb'),hc);
+        if(!dim) facet(cold ? 'M164 0 L157 4 L146 0 L157 -4 Z' : 'M161 -11 L156 13 L144 22 Z',cold?'#ddffff88':'#ffe08099',hc);
       }
       haloSpriteCache.set(kind, spr);
       return spr;
@@ -461,7 +393,11 @@
     }
     function box(x, y, w, h, f, r = 0, s, l) {
       if (!r && !s && f) { c.fillStyle = f; c.fillRect(x, y, w, h); return; }
-      c.beginPath(); c.roundRect(x, y, w, h, r); paint(f, s, l);
+      const cut = min(r,w*.25,h*.35);
+      c.beginPath();
+      c.moveTo(x+cut,y); c.lineTo(x+w,y); c.lineTo(x+w,y+h-cut);
+      c.lineTo(x+w-cut,y+h); c.lineTo(x,y+h); c.lineTo(x,y+cut);
+      c.closePath(); paint(f,s,l);
     }
     function dot(x, y, r, f, s, w) {
       c.beginPath(); c.arc(x, y, max(0, r), 0, tau); paint(f, s, w);
@@ -538,10 +474,7 @@
       if (v > 0) {
         const fw = max(h * 0.5, w * clamp(v));
         box(x, y, fw, h, col, h / 2);
-        if (gfx.hudGlass && h >= 7) {
-          if (fw > 4) box(x + 2, y + 1, fw - 4, max(1.5, h * 0.28), '#ffffff52', h / 4);
-          if (fw > h) dot(x + fw - h * 0.45, y + h * 0.5, h * 0.34, '#ffffffcc');
-        }
+        if (gfx.hudGlass && fw>h && h>=7) poly([x+fw-h,y+h,x+fw-2,y,x+fw,y,x+fw,y+h*.7],white+'b0');
       }
       if (segs > 1 && gfx.hudGlass) {
         c.beginPath();
@@ -555,34 +488,13 @@
     }
     function over(x, y, w, h) { return mx >= x && my >= y && mx < x + w && my < y + h; }
     function hit(x, y, w, h, fn) { buttons.push({ x, y, w, h, fn }); return over(x, y, w, h); }
-    function getBtnGrad(y, h, c1, c2) {
-      const key = round(y) + '|' + round(h) + '|' + c1 + '|' + c2;
-      let g = btnGradCache.get(key);
-      if (!g) {
-        g = grad(0, y, 0, y + h, c1, c2);
-        if (btnGradCache.size > 64) btnGradCache.clear();
-        btnGradCache.set(key, g);
-      }
-      return g;
-    }
-    function btn(x, y, w, h, label, fn, primary = false, col = accent) {
-      const hover = hit(x, y, w, h, fn);
-      if (gfx.hudGlass) {
-        if (primary) {
-          if (hover) glow(x + w * 0.5, y + h * 0.5, w * 0.52, col + '33');
-          const bg = getBtnGrad(y, h, hover ? white : col, hover ? '#e8f4ff' : col);
-          box(x, y, w, h, bg, 8, hover ? white : '#ffffff66', 1.2);
-          line(x + 10, y + 1.2, x + w - 10, y + 1.2, '#ffffffaa', 1.2);
-        } else {
-          if (hover) glow(x + w * 0.5, y + h * 0.5, w * 0.45, col + '22');
-          const bg = getBtnGrad(y, h, hover ? '#1f2e47ee' : '#0f182de8', hover ? '#142038ee' : '#080e1de8');
-          box(x, y, w, h, bg, 8, hover ? col : '#ffffff30', hover ? 1.4 : 1.1);
-          line(x + 10, y + 1.2, x + w - 10, y + 1.2, hover ? col + '88' : '#ffffff1c', 1);
-        }
-      } else {
-        box(x, y, w, h, primary ? (hover ? white : col) : (hover ? '#253147' : '#0b1222ea'), 8, hover ? white : primary ? col : '#ffffff3e', 1.2);
-      }
-      txt(label, x + w / 2, y + h / 2, 15, primary ? ink : white, 'center', 750);
+    function btn(x,y,w,h,label,fn,primary=false,col=accent) {
+      const hover = hit(x,y,w,h,fn);
+      const face = primary ? (hover ? white : col) : (hover ? '#153143' : '#0a1425ed');
+      if (hover && gfx.hudGlass) glow(x+w*.5,y+h*.5,w*.52,col+'22');
+      box(x,y,w,h,face,h*.22,hover ? col : primary ? white+'55' : '#385069',1.1);
+      if (w>86) poly([x+w-17,y+h,x+w-3,y+h-14,x+w-3,y+h-9,x+w-12,y+h],primary?ink+'92':hover?white:col+'a0');
+      txt(label,x+w/2,y+h/2,15,primary?ink:hover?col:white,'center',700);
     }
 
     // Audio synth + Dynamic Ambient Combat Pulse (scales with Master Volume!)
@@ -812,8 +724,8 @@
     })();
     // Randomly select 1 of 2 dark cosmic backdrops on load (Event Horizon Singularity or Midnight Nebula Rift)
     const BG_THEMES = [
-      { id: 'singularity', name: 'Event Horizon', src: './assets/bg-singularity.jpg', moteCols: ['#ffe4b8', '#9ee8ff', '#cbd8ee'] },
-      { id: 'nebula', name: 'Midnight Nebula', src: './assets/bg-nebula.jpg', moteCols: ['#4ef2ff', '#a78bfa', '#c8e9ff'] }
+      { id: 'singularity', name: 'Event Horizon', moteCols: ['#ffe4b8', '#9ee8ff', '#cbd8ee'] },
+      { id: 'nebula', name: 'Midnight Nebula', moteCols: ['#4ef2ff', '#a78bfa', '#c8e9ff'] }
     ];
     const bgTheme = BG_THEMES[floor(random() * BG_THEMES.length)];
 
@@ -840,7 +752,7 @@
       g.clearRect(0, 0, W, H);
       const s = 44;
       const dx = s * 1.5, dy = s * Math.sqrt(3);
-      g.strokeStyle = 'rgba(78, 242, 255, 0.042)';
+      g.strokeStyle = 'rgba(78, 242, 255, 0.018)';
       g.lineWidth = 1;
       g.beginPath();
       for (let col = -1; col < W / dx + 2; col++) {
@@ -867,19 +779,56 @@
     }
     ensureHexGrid();
 
-    // Pre-Rendered Cosmic Backdrop Canvas + Pre-Composited Gameplay Arena Canvas (sky + scrim + hex grid + static vignette in 1 blit!)
+    // A static tessellated aurora and broken orbital arcs behind the moving stars.
+    // Seeded independently so the scenery never consumes gameplay randomness.
     const sky = layer(() => {
-      const r = seed(109);
-      const bgGrad = c.createRadialGradient(940, 270, 60, 600, 380, 1220);
-      bgGrad.addColorStop(0, bgTheme.id === 'singularity' ? '#0e1324' : '#091426');
-      bgGrad.addColorStop(0.55, '#050814');
-      bgGrad.addColorStop(1, '#02040a');
-      box(0, 0, W, H, bgGrad);
-      for (let i = 0; i < 650; i++) {
-        const mag = r() ** 5.4;
-        const alpha = (36 + floor(r() * 170)).toString(16).padStart(2, '0');
-        dot(r() * W, r() * H, mag * 1.4 + .2, '#d9ecff' + alpha);
+      const r = seed(109), sun = bgTheme.id === 'singularity';
+      const rim = sun ? '#ff9656' : '#739dff';
+      const mist = sun ? '#493065' : '#124c75';
+      box(0,0,W,H,grad(0,0,W,H,'#02050e','#080c20','#030615'));
+      glow(980,200,620,mist+'b0');
+      glow(160,570,560,'#18367769');
+      local(640,355,-.38,()=>{
+        // Wide low-contrast planes, cut to the same angles as the ships.
+        for (let i=0;i<56;i++) {
+          const x=r()*1700-850, y=(r()-.5)*285+sin(x*.007)*50;
+          const len=55+r()*370;
+          poly([x-len,y+37,x+len,y-42,x+len*.2,y-8+r()*38],
+            i%3 ? '#4575ba09' : rim+'0b');
+        }
+        for (let i=0;i<110;i++) {
+          const x=r()*1600-800, y=(r()-.5)*370, s=r()**4*35+2;
+          poly([x-s,y+s*.32,x+s,y-s*.3,x-s*.1,y+s*.28],rim+'27');
+        }
+      });
+      for (let i=0;i<920;i++) {
+        const x=r()*W,y=r()*H, m=r()**6;
+        const a=(28+floor(r()*155)).toString(16).padStart(2,'0');
+        if (m>.97) {
+          glow(x,y,12,rim+'40');
+          poly([x-4,y,x-.7,y-.7,x,y-6,x+.7,y-.7,x+4,y,x+.7,y+.7,x,y+6,x-.7,y+.7],'#d3faff'+a);
+        } else box(x,y,.35+m*1.45,.35+m*1.45,'#c8e9ff'+a);
       }
+      local(1014,222,-.32,()=>{
+        glow(0,0,260,rim+'68');
+        for (const radius of [94,113,169,174,246,367,560]) {
+          for (let i=0;i<12;i++) {
+            const start=i*tau/12+.16*r();
+            c.beginPath();c.arc(0,0,radius,start,start+.18+r()*.28);
+            paint(null,rim+(radius===113?'8c':'44'),radius===113?5:1);
+          }
+        }
+        if (sun) {
+          glow(0,0,140,'#ff7a2c7c');
+          dot(0,0,78,'#08091d','#ffbf73',2.2);
+          poly([-270,0,-65,-4,235,-1,72,4], '#ffd88e88');
+          poly([-140,0,-64,-2,170,0,-64,2], '#ffedbb');
+        } else {
+          radial(12,0,()=>poly([97,0,50,-14,14,0,60,-6], '#8cafff53'));
+          glow(0,0,84,'#3adcff91');
+          poly([-228,0,-8,-6,0,-64,7,-4,228,0,6,4,0,65,-6,4],'#adfbffcf');
+        }
+      });
     });
     const skyPlay = document.createElement('canvas');
     skyPlay.width = W; skyPlay.height = H;
@@ -888,7 +837,7 @@
       const spc = skyPlay.getContext('2d');
       spc.clearRect(0, 0, W, H);
       spc.drawImage(sky, 0, 0);
-      spc.fillStyle = '#0306123a';
+      spc.fillStyle = '#02051091';
       spc.fillRect(0, 0, W, H);
       if (gfx.grid >= 1) {
         spc.save();
@@ -905,19 +854,6 @@
       }
     }
     rebuildSkyPlay();
-    if (typeof Image !== 'undefined') {
-      const bgImg = new Image();
-      bgImg.onload = () => {
-        const sctx = sky.getContext('2d');
-        const iw = bgImg.naturalWidth || W, ih = bgImg.naturalHeight || H;
-        const sc = max(W / iw, H / ih);
-        const dw = iw * sc, dh = ih * sc;
-        sctx.clearRect(0, 0, W, H);
-        sctx.drawImage(bgImg, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
-        rebuildSkyPlay();
-      };
-      bgImg.src = bgTheme.src;
-    }
 
     // Mod Cards (27 Stackable Mods with PoE-style Synergies!)
     const cards = [
@@ -1065,7 +1001,7 @@
     // Ship Hulls / Bodies (1 Active at a Time — Index 0 Starter, 1..8 Draftable)
     const SHIPS = [
       {
-        id: 'vanguard', name: 'Vanguard Mk.I', role: 'Starter Frame', col: '#9edbff', starter: true,
+        id: 'vanguard', name: 'Vanguard Mk.I', role: 'Starter Frame', col: '#34f7ee', starter: true,
         sub: 'Balanced prototype interceptor', note: 'Replaced on your second Breach refit.',
         hull: 110, shield: 0, speedMult: 1, dashCdMult: 1, invAdd: 0, dmgTaken: 1,
         dmgMult: 1, critBonus: 0, overRate: 1, overDur: 0, bonusDrones: 0, bonusTurrets: 0,
@@ -4156,212 +4092,295 @@
       }
     }
 
-    // Crisp Shaded Vector Hero Ships (9 Distinct Hull Silhouettes with Sunlit Metallic Bevels & Plasma Plumes)
-    function drawShip(x, y, a, s, forceShipId, isGhost = false) {
-      const sid = forceShipId !== undefined ? forceShipId : (mode === 'title' ? 0 : shipId);
-      const sh = SHIPS[sid] || SHIPS[0];
-      const isOver = overTimer > 0 && forceShipId === undefined && !isGhost;
-      const coreCol = isOver ? accent : sh.col;
-      const hiDetail = gfxQ >= 26 && !isGhost;
-
-      // Helper for metallic directional hull gradient (cached per color pair — zero per-frame createLinearGradient!)
-      const hullFill = (topCol, botCol) => {
-        if (!hiDetail) return topCol;
-        const key = topCol + '|' + botCol;
-        let g = shipGradCache.get(key);
-        if (!g) { g = grad(-16, -12, 24, 14, topCol, botCol); shipGradCache.set(key, g); }
-        return g;
-      };
-      const drawPlume = (nx, ny, len, hw, col) => {
-        if (isGhost) return;
-        const flick = 1 + 0.14 * sin(t * 58 + ny * 3);
-        const tip = nx + len * flick;
-        glow(nx - 4, ny, hw * 6.5, col + '88');
-        poly([nx, ny - hw * 1.15, tip, ny, nx, ny + hw * 1.15], col);
-        if (hiDetail) {
-          poly([nx, ny - hw * 0.55, nx + len * 0.62 * flick, ny, nx, ny + hw * 0.55], white);
-          // Tiny Mach diamond pulse
-          dot(nx + len * 0.34, ny, hw * 0.42, '#ffffffcc');
+    // Vector artwork. Positions are in hull-local units, nose on +X.
+    // Cache paths and bake ship glows at two resolutions. No filters in the game loop.
+    const paths = new Map();
+    function facet(d, color, ctx = c) {
+      let pth = paths.get(d);
+      if (!pth) { pth = new Path2D(d); paths.set(d, pth); }
+      ctx.fillStyle = color;
+      ctx.fill(pth, 'evenodd');
+    }
+    function radial(count, angle, fn) {
+      c.save();
+      c.rotate(angle);
+      for (let i = 0; i < count; i++) { fn(i); c.rotate(tau / count); }
+      c.restore();
+    }
+    function pair(fn) {
+      c.save(); fn(); c.scale(1,-1); fn(); c.restore();
+    }
+    const drives = [
+      [[-12,5.4,20,1.25]], [[-14,0,23,1.6]], [[-15,9,15,2.5]],
+      [[-13,0,18,2],[-11,16,10,1.15]], [[-12,7,26,2.75]],
+      [[-12,0,17,2.2]], [[-15,0,23,2.2],[-11,10,12,1.25]],
+      [[-13,0,24,1.8]], [[-16,10,16,2.25],[-14,0,10,1.6]]
+    ];
+    const hullCache = new Map();
+    function hullSprite(id, hot, detail, large) {
+      const key = id * 8 + Number(hot) * 4 + Number(detail) * 2 + Number(large);
+      if (hullCache.has(key)) return hullCache.get(key);
+      const q = large ? 8 : 3;
+      const sheet = document.createElement('canvas');
+      sheet.width = sheet.height = 80 * q;
+      const g = sheet.getContext('2d');
+      g.setTransform(q,0,0,q,40*q,40*q);
+      const fill = (d,col) => facet(d,col,g);
+      const mirror = fn => { g.save(); fn(); g.scale(1,-1); fn(); g.restore(); };
+      const lit = hot ? '#fff6ac' : ['#bafff7','#f5d4ff','#fff2b0','#c3ffde','#ffe0cf','#dafaff','#fffbd6','#ffdaef','#cde9ff'][id];
+      const edge = hot ? '#ffb332' : id === 0 ? '#32f2e4' : SHIPS[id].col;
+      switch (id) {
+        case 0: // Vanguard — the Vector interceptor
+          mirror(() => {
+            fill('M10 4.5 L-15.5 18.5 L-11 8.4 L-2 6.8 L-8.4 10.2 L-9.8 13.2 Z',lit);
+            fill('M-15.5 18.5 L-11 8.4 L-2 6.8 L-10.2 9.4 Z',edge);
+            fill('M-1 4.4 L-13.5 7.1 L-10 3.6 Z',edge);
+          });
+          fill('M26 0 L-8 5.3 L-3 0 L-8 -5.3 Z',lit);
+          fill('M26 0 L-8 5.3 L-3 0 Z',edge);
+          fill('M-6 0 L-11 3.2 L-15 0 L-11 -3.2 Z',white);
+          break;
+        case 1: // Specter — long needle and folding knives
+          mirror(() => {
+            fill('M16 3 L-18 15 L-10 7 L-4 6 L-10 10 Z',lit);
+            fill('M9 4 L-14 9 L-21 5 L-9 6 Z',edge);
+          });
+          fill('M29 0 L-11 4 L-16 0 L-11 -4 Z',lit);
+          fill('M29 0 L-11 4 L-16 0 Z',edge);
+          fill('M10 0 L-8 2 L-12 0 L-8 -2 Z','#301653');
+          break;
+        case 2: // Bastion — blunt ram and armored shoulders
+          mirror(() => {
+            fill('M21 6 L15 16 L-11 18 L-19 10 L-12 6 L-5 12 L11 11 Z',edge);
+            fill('M21 6 L15 16 L-11 18 L11 13 Z',lit);
+            fill('M-13 5 L-17 7 L-8 13 L-5 13 Z',lit);
+          });
+          fill('M17 0 L10 9 L-4 9 L-13 0 L-4 -9 L10 -9 Z M9 0 L0 -5 L-5 0 L0 5 Z',lit);
+          fill('M4 0 L0 2.5 L-2 0 L0 -2.5 Z',edge);
+          break;
+        case 3: // Architect — two open drone bays
+          mirror(() => {
+            fill('M14 5 L5 20 L-14 20 L-17 12 L-9 8 L-11 16 L2 16 Z',edge);
+            fill('M14 5 L5 20 L1 16 Z M-17 12 L-9 8 L-11 16 Z',lit);
+            fill('M3 11 L-7 14 L-5 11 L-7 8 Z',lit);
+          });
+          fill('M23 0 L-5 7 L-15 0 L-5 -7 Z',lit);
+          fill('M23 0 L-5 7 L-15 0 Z',edge);
+          fill('M10 0 L-6 3 L-3 0 L-6 -3 Z','#073932');
+          break;
+        case 4: // Firefly — hot forward-swept vanes and afterburners
+          mirror(() => {
+            fill('M20 14 L1 19 L-15 7 L-7 6 L3 13 Z',edge);
+            fill('M20 14 L1 19 L-4 15 Z M10 9 L-14 11 L-9 5 Z',lit);
+          });
+          fill('M25 0 L-2 7 L-10 0 L-2 -7 Z',lit);
+          fill('M25 0 L-2 7 L-10 0 Z',edge);
+          fill('M11 0 L-2 2.5 L-6 0 L-2 -2.5 Z','#ff872f');
+          break;
+        case 5: // Aegis — nested shield crystals
+          mirror(() => {
+            fill('M16 4 L0 21 L-16 10 L-12 3 L0 15 Z',edge);
+            fill('M16 4 L0 21 L0 15 Z M-16 10 L-12 3 L-7 8 Z',lit);
+          });
+          fill('M20 0 L0 12 L-14 0 L0 -12 Z M12 0 L0 -7 L-8 0 L0 7 Z',lit);
+          fill('M8 0 L0 4 L-5 0 L0 -4 Z',edge);
+          break;
+        case 6: // Hyperion — three solar spears
+          mirror(() => {
+            fill('M25 6 L-10 21 L-15 12 L-7 7 L-8 15 Z',edge);
+            fill('M25 6 L-8 15 L1 8 Z M-15 12 L-7 7 L-8 15 Z',lit);
+          });
+          fill('M28 0 L-7 7 L-16 0 L-7 -7 Z',lit);
+          fill('M28 0 L-7 7 L-16 0 Z',edge);
+          fill('M15 0 L-1 1.8 L-4 6 L-6 1.8 L-12 0 L-6 -1.8 L-4 -6 L-1 -1.8 Z','#ff8f24');
+          break;
+        case 7: // Valkyrie — paired, barbed pinions
+          mirror(() => {
+            fill('M17 3 L-2 22 L-15 17 L-4 16 Z',lit);
+            fill('M17 3 L-4 16 L-17 12 L-4 11 Z M5 7 L-8 10 L-16 6 Z',edge);
+          });
+          fill('M28 0 L-9 6 L-5 0 L-9 -6 Z',lit);
+          fill('M28 0 L-9 6 L-5 0 Z',edge);
+          fill('M-8 0 L-13 3 L-17 0 L-13 -3 Z',white);
+          break;
+        case 8: // Titan — paired citadels, recessed point-defense emitters
+          mirror(() => {
+            fill('M22 7 L13 19 L-13 20 L-20 11 L-12 7 Z M11 12 L5 9 L-1 13 L5 17 Z',edge);
+            fill('M22 7 L13 19 L-13 20 L10 16 Z M-20 11 L-12 7 L-8 16 Z',lit);
+            fill('M8 13 L5 15 L2 13 L5 11 Z',white);
+          });
+          fill('M20 0 L9 6 L-11 6 L-16 0 L-11 -6 L9 -6 Z',lit);
+          fill('M20 0 L9 6 L-11 6 L-16 0 Z',edge);
+          fill('M11 0 L-6 3 L-10 0 L-6 -3 Z','#152f75');
+          break;
+      }
+      let sprite = sheet;
+      if (detail) {
+        sprite = document.createElement('canvas');
+        sprite.width = sprite.height = sheet.width;
+        const ctx = sprite.getContext('2d');
+        for (const [radius,opacity] of [[4.1,.52],[.95,.806]]) {
+          ctx.filter = 'blur(' + q * radius + 'px)';
+          ctx.globalAlpha = opacity;
+          ctx.drawImage(sheet,0,0);
         }
-      };
-
-      local(x, y, a, () => {
-        const thrust = -30 - 7 * sin(t * 48);
+        ctx.filter = 'none'; ctx.globalAlpha = 1;
+        ctx.drawImage(sheet,0,0);
+      }
+      hullCache.set(key,sprite);
+      return sprite;
+    }
+    function drawShip(x,y,a,s,forceShipId,isGhost=false,wingOver=false) {
+      const sid = forceShipId ?? (mode === 'title' ? 0 : shipId);
+      const id = SHIPS[sid] ? sid : 0;
+      const hot = !isGhost && (wingOver || (overTimer > 0 && forceShipId === undefined));
+      const detail = gfxQ >= 26 && !isGhost;
+      const tint = hot ? '#ff8a1f' : id === 0 ? '#34f7ee' : SHIPS[id].col;
+      const sprite = hullSprite(id,hot,detail,s > 1.5);
+      if (!isGhost && (mode === 'play' || mode === 'title')) {
+        bGlow(x-13*cos(a)*s,y-13*sin(a)*s,(hot?29:23)*s,tint,hot ? .58 : .38);
+      }
+      local(x,y,a,()=>{
         if (!isGhost) {
-          glow(-16, 0, isOver ? 44 : 30, coreCol + (isOver ? 'cc' : 'aa'));
-          if (forceShipId === undefined || mode === 'play' || mode === 'title') {
-            bGlow(x - cos(a) * 16 * s, y - sin(a) * 16 * s, (isOver ? 44 : 28) * s, coreCol, isOver ? 0.95 : 0.65);
+          c.save();
+          c.globalCompositeOperation='lighter';
+          if (detail) glow(-3,0,32,tint+'2c');
+          for (const [u,offset,len,w] of drives[id]) {
+            for (let v=-offset; v<=offset; v+=offset*2 || 1) {
+              const dx=len*(hot?1.42:1)*(.94+.07*sin(29*t+v)+.035*sin(44*t));
+              glow(u-1,v,w*5.6,tint+'a1');
+              poly([u+1,v-w,u-dx,v,u+1,v+w],tint+'ce');
+              poly([u,v-w*.54,u-dx*.62,v,u,v+w*.54],hot?'#fff8cd':'#ecffff');
+            }
           }
+          c.restore();
         }
-        if (sid === 1) {
-          // Specter: razor stealth delta assassin
-          drawPlume(-14, 0, thrust * 1.15 + 14, 2.5, coreCol);
-          for (const k of [-1, 1]) {
-            poly([20, 0, -17, k * 15, -12, k * 4, -20, 0], hullFill('#2a1d4d', '#110b22'), violet, 1.15);
-            line(10, k * 2.5, -15, k * 13, '#f0e0ff', 1.45);
-          }
-          poly([29, 0, -9, 5.5, -16, 0, -9, -5.5], hullFill(white, '#b8c8ea'), violet, .95);
-          poly([13, 0, -3, 2.4, -7, 0, -3, -2.4], coreCol);
-          if (hiDetail) line(24, 0, -4, 0, '#ffffffcc', 0.9);
-        } else if (sid === 2) {
-          // Bastion: wide twin-prow heavy armored dreadnought
-          for (const k of [-1, 1]) {
-            drawPlume(-14, k * 7, thrust * .85 + 14, 2.2, accent);
-            poly([21, k * 8, 13, k * 16, -15, k * 18, -19, k * 8, -12, k * 4], hullFill('#4a3525', '#1d140e'), accent, 1.35);
-            line(17, k * 9, -12, k * 13, '#ffe7b3', 2);
-            if (hiDetail) dot(16, k * 9, 1.8, white);
-          }
-          poly([16, 0, 5, 9, -14, 9, -18, 0, -14, -9, 5, -9], hullFill('#f5f8ff', '#a8b7d4'), accent, 1.15);
-          dot(2, 0, 4.4, '#141a2b', coreCol, 1.6);
-          if (hiDetail) dot(3.2, -1.2, 1.6, '#ffffffcc');
-        } else if (sid === 3) {
-          // Architect: broad drone command carrier with green bay docks
-          drawPlume(-13, 0, thrust * .9 + 13, 3.4, emerald);
-          for (const k of [-1, 1]) {
-            poly([12, k * 4, 4, k * 21, -13, k * 21, -17, k * 7], hullFill('#1b403c', '#0b1c1b'), emerald, 1.25);
-            box(-7, k > 0 ? 11 : -17, 11, 6, '#091617', 2, emerald, 1.1);
-            dot(-2, k * 14, 2.5, white);
-          }
-          poly([23, 0, 2, 8.5, -16, 6, -16, -6, 2, -8.5], hullFill('#f0fff8', '#a6d8c8'), emerald, 1.05);
-          poly([11, 0, -1, 4, -8, 0, -1, -4], '#0c2420', emerald, 1.1);
-          if (hiDetail) dot(4, 0, 1.8, emerald);
-        } else if (sid === 4) {
-          // Firefly: forward-swept twin-afterburner striker
-          for (const k of [-1, 1]) {
-            drawPlume(-12, k * 6, thrust * 1.18 + 12, 2.5, red);
-            poly([19, k * 13, 2, k * 18, -14, k * 8, -9, k * 3], hullFill('#4a1c30', '#1d0a13'), red, 1.15);
-            line(16, k * 12, -10, k * 8, accent, 1.65);
-          }
-          poly([24, 0, -6, 7.5, -14, 0, -6, -7.5], hullFill(white, '#d4b8c8'), red, .95);
-          poly([11, 0, -2, 3, -7, 0, -2, -3], accent);
-        } else if (sid === 5) {
-          // Aegis Prism: crystalline diamond-wing shield cruiser
-          drawPlume(-14, 0, thrust + 14, 3, cyan);
-          for (const k of [-1, 1]) {
-            poly([15, 0, 0, k * 20, -15, k * 11, -10, 0], hullFill('#1b3e60', '#0b1b2d'), cyan, 1.35);
-            line(0, k * 18, -10, k * 6, white, 1.25);
-          }
-          ringPoly(2, 0, 11, 6, 0, hullFill('#f0fdff', '#a8d8ee'), cyan, 1.45);
-          dot(2, 0, 4.4, cyan, white, 1.1);
-        } else if (sid === 6) {
-          // Hyperion: regal golden tri-wing solar gunship
-          drawPlume(-14, 0, thrust * 1.1 + 14, 3.8, '#ffd452');
-          for (const k of [-1, 1]) {
-            poly([18, k * 6, -10, k * 21, -16, k * 13, -11, k * 5], hullFill('#543d1a', '#24190a'), '#ffd452', 1.25);
-            line(17, k * 6, 25, k * 6, '#ffd452', 2.2);
-            dot(25, k * 6, 2.2, white);
-          }
-          poly([27, 0, -6, 8.5, -16, 0, -6, -8.5], hullFill('#fffdf0', '#e0c688'), '#ffd452', 1.15);
-          dot(4, 0, 4.6, accent, white, 1.2);
-        } else if (sid === 7) {
-          // Valkyrie: crimson-magenta swept-blade angel interceptor
-          drawPlume(-14, 0, thrust * 1.12 + 14, 3, '#ff66b2');
-          for (const k of [-1, 1]) {
-            poly([19, k * 2, -2, k * 22, -14, k * 16, -6, k * 7, -17, k * 5], hullFill('#4d1638', '#1f0817'), '#ff66b2', 1.25);
-            line(14, k * 4, -4, k * 19, '#ffe0f0', 1.55);
-            dot(-2, k * 21, 2.4, white);
-          }
-          poly([28, 0, -6, 6.5, -16, 0, -6, -6.5], hullFill('#fff5fa', '#dab4cb'), '#ff66b2', 1.15);
-          poly([12, 0, -2, 2.8, -7, 0, -2, -2.8], '#ff66b2');
-        } else if (sid === 8) {
-          // Titan: colossal cobalt twin-citadel battleship with point-defense turrets
-          for (const k of [-1, 1]) {
-            drawPlume(-15, k * 8, thrust * .82 + 15, 2.6, '#63a4ff');
-            poly([22, k * 6, 15, k * 18, -14, k * 20, -20, k * 11, -16, k * 4], hullFill('#1e3459', '#0c1629'), '#63a4ff', 1.45);
-            line(19, k * 8, -11, k * 15, '#d4e8ff', 2);
-            dot(4, k * 13, 3.3, '#0b1629', cyan, 1.35);
-          }
-          poly([20, 0, 8, 10, -14, 10, -19, 0, -14, -10, 8, -10], hullFill('#f0f6ff', '#9fb8dc'), '#63a4ff', 1.25);
-          ringPoly(2, 0, 5.5, 6, 0, '#102442', cyan, 1.35);
-          dot(2, 0, 2.6, white);
-        } else {
-          // Vanguard Mk.I (Starter): classic swept solar interceptor
-          drawPlume(-12, 0, thrust + 12, 3.4, isOver ? accent : cyan);
-          for (const k of [-1, 1]) {
-            poly([14, 0, -14, k * 19, -9, k * 5, -18, 0], hullFill('#3a5078', '#1a2740'), '#9edbff', .95);
-            poly([9, k * 4, -12, k * 15, -2, k * 4], hullFill('#f2f8ff', '#b9d4ee'));
-            line(-13, k * 16, -1, k * 9, accent, 1.85);
-            dot(-11, k * 15, 2.3, accent);
-          }
-          poly([26, 0, -8, 7.5, -15, 0, -8, -7.5], hullFill(white, '#c6d8ec'), '#ffd79a', .85);
-          poly([14, 0, -3, 4.2, -9, 0, -3, -4.2], '#112545');
-          poly([10, 0, -3, 2.1, -6, 0, -3, -2.1], isOver ? accent : cyan);
-        }
-        // Subtle sunlit specular rim highlight along nose ridge
-        if (hiDetail) {
-          line(18, -1.2, -4, -1.2, '#ffffff88', 0.8);
-        }
-      }, s);
+        c.drawImage(sprite,-40,-40,80,80);
+      },s);
     }
 
-    // Distinct Vector Weapon Emblems (Draft Cards & Codex Gear Tab)
-    function drawWeaponEmblem(wId, x, y, sc = 1) {
-      const wp = WEAPONS[wId] || WEAPONS[0];
-      const col = wp.col;
-      local(x, y, 0, () => {
-        glow(0, 0, 40, col + '33');
-        ringPoly(0, 0, 31, 6, t * .3, null, col + '55', 1.4);
-        if (wp.id === 'rail') {
-          line(-24, -4, 14, -4, '#9edbff', 2.4);
-          line(-24, 4, 14, 4, '#9edbff', 2.4);
-          line(-18, 0, 28, 0, cyan, 3.8);
-          line(-12, 0, 28, 0, white, 1.5);
-          dot(18, 0, 4, white);
-        } else if (wp.id === 'flak') {
-          poly([-22, -6, -6, -10, -6, 10, -22, 6], '#2e241b', accent, 1.5);
-          for (let i = -2; i <= 2; i++) {
-            const a = i * .22;
-            line(-2, 0, cos(a) * 24, sin(a) * 24, accent, 2.4);
-            dot(cos(a) * 24, sin(a) * 24, 2.4, white);
-          }
-        } else if (wp.id === 'salvo') {
-          for (const k of [-1, 1]) {
-            local(0, k * 9, k * .15, () => {
-              poly([16, 0, -10, 5.5, -6, 0, -10, -5.5], emerald, white, 1);
-              line(-10, 0, -22, 0, emerald + '88', 2.5);
+    function slammer(col) {
+      facet('M12 0 L-8 -7 L-4 0 L-8 7 Z',col);
+      facet('M12 0 L-8 -7 L-2 -1 Z M-5 0 L-10 -2 L-10 2 Z',white);
+    }
+    function turret(upgraded) {
+      radial(3,pi,()=>facet('M11 0 L4 7 L6 0 L4 -7 Z',emerald));
+      facet('M-5 0 L0 -4 L16 0 L0 4 Z',upgraded?white:emerald);
+      ringPoly(0,0,2.6,4,0,upgraded?accent:white);
+    }
+    function blade(col) {
+      radial(3,0,()=>facet('M12 -5 L7 6 L0 4 L5 1 Z',col));
+      ringPoly(0,0,3.8,3,0,white);
+    }
+    function vortex(x,y,r) {
+      local(x,y,t*2.2,()=>{
+        radial(5,0,()=>facet('M22 -9 L16 7 L8 10 L13 2 Z',violet));
+        dot(0,0,10,'#050512','#efceff',1.1);
+      },r/22);
+    }
+    // Emblems use the same layered, two-tone glyphs as their live counterparts.
+    function drawWeaponEmblem(wId,x,y,sc=1) {
+      const wp=WEAPONS[wId] || WEAPONS[0], col=wp.col;
+      local(x,y,0,()=>{
+        glow(0,0,42,col+'45');
+        switch(wp.id) {
+          case 'rail':
+            pair(()=>facet('M26 5 L-24 11 L-17 5 Z',col));
+            facet('M32 0 L-19 -2 L-28 0 L-19 2 Z',white);
+            break;
+          case 'flak':
+            for(let i=-2;i<=2;i++) local(-21,0,i*.29,()=>{
+              facet('M39 0 L29 -3 L5 0 L29 3 Z',col);
+              ringPoly(39,0,2.4,4,0,white);
             });
-          }
-        } else if (wp.id === 'beam') {
-          ringPoly(-14, 0, 10, 4, t * 1.4, '#2a0c18', red, 1.8);
-          line(-8, 0, 28, 0, '#ff4b6e66', 11);
-          line(-8, 0, 28, 0, red, 4.5);
-          line(-8, 0, 28, 0, white, 1.8);
-        } else if (wp.id === 'disc') {
-          ringPoly(0, 0, 19, 6, t * 4.5, '#1e1033', violet, 2.4);
-          ringPoly(0, 0, 11, 3, -t * 6, violet, white, 1.2);
-          dot(0, 0, 4.2, white);
-        } else if (wp.id === 'torrent') {
-          for (const k of [-1, 1]) {
-            line(-20, k * 6, 4, k * 6, '#8be9ff', 3);
-            const off = ((t * 40 + (k > 0 ? 12 : 0)) % 22);
-            line(6 + off * .5, k * 6, 15 + off * .5, k * 6, white, 2.2);
-          }
-        } else if (wp.id === 'arc') {
-          // Arc Whip: crackling tesla emitter + jagged chain bolt
-          ringPoly(-16, 0, 8, 6, t * 1.8, '#0c2630', '#5cf2ff', 1.8);
-          const j1 = sin(t * 24) * 5, j2 = cos(t * 20) * 6;
-          c.beginPath();
-          c.moveTo(-10, 0);
-          c.lineTo(-1, -7 + j1 * .4);
-          c.lineTo(8, 7 + j2 * .4);
-          c.lineTo(18, -5 - j1 * .3);
-          c.lineTo(26, 0);
-          paint(null, '#5cf2ff', 3.2);
-          paint(null, white, 1.2);
-          dot(26, 0, 3.4, white);
-        } else if (wp.id === 'mortar') {
-          // Nova Mortar: glowing plasma artillery core + blast ring
-          const pr = 18 + sin(t * 7) * 3;
-          dot(0, 0, pr, '#ff8b3d1e', '#ff8b3d88', 1.5);
-          ringPoly(0, 0, 12, 8, t * 1.6, '#381909', '#ff8b3d', 2.2);
-          dot(0, 0, 6.2, accent, white, 1.3);
-        } else {
-          line(-18, 0, 20, 0, cyan, 3.6);
-          dot(20, 0, 3.5, white);
+            break;
+          case 'salvo':
+            pair(()=>local(2,8,.19,()=>{ slammer(col);facet('M-10 0 L-24 -1 L-24 1 Z',col); },1.25));
+            break;
+          case 'beam':
+            facet('M-11 0 L-20 -13 L-28 0 L-20 13 Z M-16 0 L-21 -6 L-24 0 L-21 6 Z',col);
+            facet('M-12 -7 L32 0 L-12 7 Z',col);
+            facet('M-16 -2 L32 0 L-16 2 Z',white);
+            break;
+          case 'disc':
+            local(0,0,t*1.6,()=>blade(col),2.1); break;
+          case 'torrent':
+            for(let i=-1;i<=1;i++) local(i*5,i*10,0,()=>{
+              facet('M23 0 L8 -4 L-20 0 L8 4 Z',col);
+              facet('M23 0 L8 -1.5 L8 1.5 Z',white);
+            });
+            break;
+          case 'arc':
+            facet('M-31 4 L-4 -19 L-7 3 L26 -12 L-2 18 L1 -5 Z',col);
+            ringPoly(-26,0,4,4,0,white); ringPoly(25,-10,4,4,0,white);
+            break;
+          case 'mortar':
+            radial(6,t*.35,()=>facet('M26 0 L14 -6 L17 0 L14 6 Z',col));
+            ringPoly(0,0,11,6,-t,col); ringPoly(0,0,6,6,t,white); break;
+          default:
+            facet('M28 0 L8 8 L-28 0 L8 -8 Z',col);
+            facet('M22 0 L6 3 L-10 0 L6 -3 Z',white);
         }
-      }, sc);
+      },sc);
     }
 
+    // One pictogram per mod. Inked negative spaces survive the small Codex tiles.
+    function drawModEmblem(k,x,y,sc=1) {
+      const col=cards[k][3];
+      local(x,y,0,()=>{
+        glow(0,0,41,col+'36');
+        const mark = d => facet(d,col);
+        const gem = (r=5) => ringPoly(0,0,r,4,0,white);
+        const spokes = (n,d,a=0) => radial(n,a,()=>mark(d));
+        switch(k) {
+          case 0: // split
+            pair(()=>mark('M-23 0 L19 22 L10 11 Z'));
+            facet('M28 0 L12 4 L-23 0 L12 -4 Z',white); break;
+          case 1: // pierce
+            pair(()=>mark('M-20 21 L-7 5 L-6 21 Z M-3 21 L10 5 L11 21 Z'));
+            facet('M30 0 L9 -6 L13 -2 L-29 0 L13 2 L9 6 Z',white); break;
+          case 2: // chain
+            mark('M-24 13 L-8 -19 L6 6 L22 -12 L8 20 L-8 -4 Z');
+            ringPoly(-22,12,5,4,0,white);ringPoly(21,-12,5,4,0,white);break;
+          case 3: local(0,0,-.48,()=>slammer(col),2.3);break;
+          case 4: spokes(8,'M29 0 L10 -4 L5 0 L10 4 Z');gem(7);break;
+          case 5: spokes(3,'M24 -13 L20 14 L5 20 L14 5 Z',t*.5);gem(8);break;
+          case 6: mark('M-26 -14 L-9 0 L-26 14 L-17 0 Z M-11 -18 L10 0 L-11 18 L-2 0 Z');
+            facet('M4 -22 L28 0 L4 22 L14 0 Z',white);break;
+          case 7: spokes(6,'M26 -7 L18 8 L8 5 L16 1 Z');gem(10);break;
+          case 8: pair(()=>mark('M22 0 L-6 9 L-24 23 L-11 4 Z'));
+            facet('M24 0 L-5 -5 L2 0 L-5 5 Z',white);break;
+          case 9: spokes(2,'M28 0 L15 12 L8 0 L15 -12 Z M22 0 L15 6 L12 0 L15 -6 Z');
+            facet('M-18 0 L0 -3 L18 0 L0 3 Z',white);break;
+          case 10: spokes(4,'M29 0 L12 -4 L7 0 L12 4 Z M19 6 L14 14 L6 19 L12 12 Z');gem();break;
+          case 11: local(0,0,t*1.3,()=>blade(col),2.15);break;
+          case 12: mark('M-26 12 L0 -19 L24 12 L0 -8 Z M-15 -23 L15 -23 L0 -18 Z');
+            ringPoly(22,12,5,4,0,white);break;
+          case 13: vortex(0,0,26);break;
+          case 14: spokes(4,'M25 0 L7 -5 L3 0 L7 5 Z',.78);
+            facet('M-30 0 L0 -3 L30 0 L0 3 Z',white);break;
+          case 15: mark('M0 -25 L23 -14 L17 10 L0 26 L-17 10 L-23 -14 Z M0 -16 L15 -10 L11 6 L0 18 L-11 6 L-15 -10 Z');gem(9);break;
+          case 16: mark('M23 -12 L19 15 L-23 21 L7 8 L-28 8 L4 0 L-17 -8 Z');
+            ringPoly(12,0,8,4,0,white);break;
+          case 17: spokes(6,'M29 0 L18 -3 L23 -10 L12 -3 L2 0 L12 3 L23 10 L18 3 Z');gem();break;
+          case 18: spokes(2,'M20 -20 L-18 12 L-26 26 L-12 18 Z',pi*.5);
+            facet('M-20 -20 L17 10 L25 25 L10 17 Z',white);break;
+          case 19: local(0,0,-.42,()=>turret(true),1.85);break;
+          case 20: spokes(4,'M29 0 L17 6 L8 0 L17 -6 Z',pi/4);
+            ringPoly(0,0,12,4,0,col);gem(6);break;
+          case 21: spokes(10,'M27 0 L15 4 L17 -3 Z',t*.5);
+            ringPoly(0,0,12,8,-t,col);gem(8);break;
+          case 22: mark('M-20 -18 L-10 -18 L-10 5 L0 13 L10 5 L10 -18 L20 -18 L20 9 L0 26 L-20 9 Z');
+            ringPoly(0,-12,6,4,0,white);break;
+          case 23: pair(()=>mark('M-27 13 L15 5 L8 14 Z'));facet('M24 0 L2 -5 L8 0 L2 5 Z',white);break;
+          case 24: spokes(8,'M24 -9 L24 9 L14 4 L14 -4 Z');
+            facet('M-24 24 L-9 3 L24 -24 L9 -3 Z',white);break;
+          case 25: mark('M0 -28 L8 -5 L20 -14 L21 9 L0 26 L-20 10 L-14 -15 L-6 -3 Z');
+            facet('M0 -10 L10 8 L0 19 L-9 9 Z',white);break;
+          case 26: spokes(4,'M29 0 L13 10 L18 0 L13 -10 Z');gem(10);break;
+        }
+      },sc);
+    }
     function drawParticles() {
       // 1. Soft expanding plasma smoke wisps (drawn behind bright sparks)
       for (const f of fx) {
@@ -4379,7 +4398,7 @@
         const u = clamp(d.l / d.maxL);
         c.globalAlpha = u;
         local(d.x, d.y, d.a, () => {
-          poly([d.sz, 0, -d.sz * .7, d.sz * .55, -d.sz * .35, -d.sz * .5], '#1e2b42', d.col, 1.1);
+          poly([d.sz,0,-d.sz*.8,d.sz*.52,-d.sz*.4,-d.sz*.4],d.col);
           if (u > 0.45) line(d.sz * .8, 0, -d.sz * .3, 0, white, 0.7);
         });
       }
@@ -4393,7 +4412,9 @@
         const u = clamp(bm.l / bm.maxL);
         c.globalAlpha = u;
         line(bm.x1, bm.y1, bm.x2, bm.y2, bm.col + '55', bm.w * 2.5 * u);
-        line(bm.x1, bm.y1, bm.x2, bm.y2, bm.col, bm.w * u);
+        const angle=atan2(bm.y2-bm.y1,bm.x2-bm.x1);
+        const nx=-sin(angle)*bm.w*u, ny=cos(angle)*bm.w*u;
+        poly([bm.x1-nx,bm.y1-ny,bm.x2,bm.y2,bm.x1+nx,bm.y1+ny],bm.col);
         line(bm.x1, bm.y1, bm.x2, bm.y2, white, max(1.3, bm.w * .38 * u));
         bLine(bm.x1, bm.y1, bm.x2, bm.y2, bm.col, bm.w * 2.1 * u, 0.9 * u);
       }
@@ -4623,7 +4644,7 @@
         c.save();
         c.globalCompositeOperation = 'lighter';
         if (bgTheme.id === 'singularity') {
-          const sx = 944 - camX * 0.55, sy = 266 - camY * 0.55;
+          const sx = 1014 - camX * 0.55, sy = 222 - camY * 0.55;
           glow(sx, sy, 145 + pulse * 26, isTitleView ? '#ffdca822' : '#ffdca814');
           glow(sx, sy, 92 + pulse * 14, isTitleView ? '#9ee8ff1c' : '#9ee8ff10');
         } else {
@@ -4665,7 +4686,8 @@
         const my0 = (m.y + t * m.vy + sin(t * 1.2 + m.ph) * 14 - camY * 1.6 + H * 8) % H;
         const sz = m.sz;
         if (m.col !== lastMCol) { c.fillStyle = m.col; lastMCol = m.col; }
-        c.fillRect(mx0 - sz, my0 - sz, sz * 2, sz * 2);
+        c.beginPath();c.moveTo(mx0-sz*2,my0+sz);c.lineTo(mx0+sz*2,my0-sz);
+        c.lineTo(mx0,my0+sz);c.fill();
         if (showMoteGlow && sz > 1.8) glow(mx0, my0, sz * 5, m.col + '55');
       }
       c.restore();
@@ -4680,22 +4702,18 @@
       drawLivingSpace(isTitleView);
 
       if (isTitleView) {
-        // Dramatic orbiting hero ship & mini slammer escorts beside the Dyson Sun
-        const hx = 885 - camX * 0.35, hy = 355 + sin(t * 1.1) * 10 - camY * 0.35;
-        // Soft hero orbital ring & golden backlighting
-        c.save();
-        c.globalCompositeOperation = 'lighter';
-        glow(hx, hy, 130, '#4ef2ff22');
-        c.restore();
-        drawShip(hx, hy, -.44, 4.6);
-        for (let i = 0; i < 3; i++) {
-          const oa = t * 1.4 + i * tau / 3;
-          const ex = hx + cos(oa) * 128, ey = hy + sin(oa) * 80;
-          local(ex, ey, oa + pi / 2, () => {
-            glow(0, 0, 18, '#4df5a888');
-            poly([11, 0, -7, 6.2, -4, 0, -7, -6.2], emerald, white, .9);
-          });
-          bGlow(ex, ey, 22, emerald, 0.7);
+        const hx=878-camX*.35, hy=283+sin(t*1.1)*8-camY*.35;
+        local(hx,hy,-.41,()=>{
+          glow(0,0,238,'#25ffe51b');
+          for(const side of [-1,1]) {
+            poly([-80,side*32,-420,side*41,-98,side*37],'#45ffdf47');
+            poly([-90,side*40,-285,side*49,-155,side*41],'#79faff48');
+          }
+        });
+        drawShip(hx,hy,-.41,5.8,0);
+        for (const side of [-1,1]) {
+          const ex=hx-208+side*30, ey=hy+66+side*78+sin(t*2+side)*9;
+          local(ex,ey,-.41,()=>{glow(0,0,25,'#41efd877'); slammer(emerald);},1.35);
         }
         compositeBloom();
         return;
@@ -4708,8 +4726,8 @@
           const u = clamp(cr.l / cr.maxL);
           c.globalAlpha = u * 0.55;
           glow(cr.x, cr.y, cr.r * 1.15, cr.col + '55');
-          dot(cr.x, cr.y, cr.r * 0.52, '#140804aa', cr.col + '88', 1.2);
-          if (gfxQ >= 45) dot(cr.x, cr.y, cr.r * 0.24, cr.col + '44');
+          ringPoly(cr.x,cr.y,cr.r*.54,10,.32,'#140804aa',cr.col+'88',1.2);
+          if(gfxQ>=45) local(cr.x,cr.y,.32,()=>radial(5,0,()=>facet('M17 0 L6 3 L10 -2 Z',cr.col+'88')),cr.r/30);
         }
         c.globalAlpha = 1;
         craters = craters.filter(cr => cr.l > 0);
@@ -4746,7 +4764,7 @@
         const u = clamp(tr.l / tr.maxL);
         c.globalAlpha = u * .82;
         glow(tr.x, tr.y, tr.r * 1.45, '#ff7a2877');
-        dot(tr.x, tr.y, tr.r * (.6 + .4 * u), '#ff6d2834', accent + 'aa', 1.3);
+        ringPoly(tr.x,tr.y,tr.r*(.6+.4*u),8,t*.4,'#ff6d2834',accent+'aa',1.3);
         bGlow(tr.x, tr.y, tr.r * 1.2, '#ff8b3d', u * 0.6);
       }
       c.globalAlpha = 1;
@@ -4768,8 +4786,7 @@
           }
           paint(null, '#d9a4ff66', 1.4);
         }
-        ringPoly(w.x, w.y, 26 + sin(t * 10) * 4, 6, t * 2.2, '#130722', violet, 2);
-        dot(w.x, w.y, 9 * u + 4, '#04010a', white, 1.6);
+        vortex(w.x,w.y,24+4*u+sin(t*8)*2);
         if (w.tethers) {
           c.save();
           c.globalCompositeOperation = 'lighter';
@@ -4831,15 +4848,17 @@
         const armed = m.arm <= 0;
         const pulse = armed ? .5 + .5 * sin(t * 14) : .2;
         glow(m.x, m.y, 28, armed ? '#ff4b6e66' : '#ffb84d38');
-        ringPoly(m.x, m.y, 10, 4, t * 2, '#240b15', armed ? red : accent, 1.8);
-        dot(m.x, m.y, 3.2 + pulse * 1.6, armed ? white : accent);
+        local(m.x,m.y,t*1.2,()=>{
+          radial(4,0,()=>facet('M12 0 L6 3 L4 0 L6 -3 Z',armed?red:accent));
+          ringPoly(0,0,3.2+pulse*1.6,4,0,armed?white:accent);
+        });
         if (armed) bGlow(m.x, m.y, 22, red, 0.55 + pulse * 0.35);
       }
 
       // Vortex Magnet nano-orbs
       for (const o of orbs) {
         glow(o.x, o.y, 16, '#4df5a888');
-        dot(o.x, o.y, 4.4, emerald, white, 1.1);
+        ringPoly(o.x,o.y,5.8,4,t*1.8,emerald); ringPoly(o.x,o.y,3,4,t*1.8,white);
         bGlow(o.x, o.y, 14, emerald, 0.65);
       }
 
@@ -4908,7 +4927,7 @@
         const dCol = hasSyn('stormSwarm') ? cyan : emerald;
         local(d.x, d.y, d.a, () => {
           glow(0, 0, 17, dCol + '77');
-          poly([11, 0, -7, 6, -4, 0, -7, -6], dCol, white, .95);
+          slammer(dCol);
         });
         bGlow(d.x, d.y, 16, dCol, 0.5);
       }
@@ -4917,9 +4936,7 @@
       for (const tr of turrets) {
         local(tr.x, tr.y, tr.a, () => {
           glow(0, 0, 20, hasSyn('deadeyeMatrix') ? '#4df5a899' : '#4df5a866');
-          ringPoly(0, 0, 10, 6, 0, '#0f2422', emerald, 1.6);
-          line(4, 0, 15, 0, hasSyn('deadeyeMatrix') ? white : emerald, 2.5);
-          dot(0, 0, 3.4, hasSyn('deadeyeMatrix') ? accent : white);
+            turret(hasSyn('deadeyeMatrix'));
         });
         bGlow(tr.x, tr.y, 18, emerald, 0.55);
       }
@@ -4939,7 +4956,7 @@
           }
           local(bx, by, clock * 14, () => {
             glow(0, 0, 20, '#4ef2ff88');
-            ringPoly(0, 0, 11.5, 4, 0, cyan, white, 1.6);
+            blade(cyan);
           });
           bGlow(bx, by, 18, cyan, 0.65);
         }
@@ -4958,8 +4975,7 @@
         if (b.kind === 'disc') {
           local(b.x, b.y, t * 18, () => {
             if (!fastShots) glow(0, 0, 26, col + 'aa');
-            ringPoly(0, 0, 12, 6, 0, '#2a124a', col, 2.4);
-            ringPoly(0, 0, 6.2, 3, -t * 10, col, white, 1.2);
+            blade(col);
           });
           if (si % bloomStride === 0) bGlow(b.x, b.y, 26, col, 0.78);
         } else if (b.kind === 'mortar') {
@@ -4967,8 +4983,8 @@
           line(b.x, b.y, tx, ty, '#ff8b3d66', 8);
           local(b.x, b.y, t * 8, () => {
             if (!fastShots) glow(0, 0, 30, '#ff8b3dcc');
-            ringPoly(0, 0, 10.5, 6, 0, '#4a1d08', '#ff8b3d', 2.4);
-            dot(0, 0, 5.5, accent, white, 1.4);
+            radial(6,0,()=>facet('M11 0 L6 3 L6 -3 Z',col));
+            ringPoly(0,0,5,6,0,white);
           });
           bGlow(b.x, b.y, 32, '#ff8b3d', 0.9);
         } else if (fastShots) {
@@ -4984,33 +5000,23 @@
             if (b.kind === 'rail') bLine(b.x, b.y, tx, ty, col, 5.5, 0.85);
             else bGlow(b.x, b.y, 14, col, 0.48);
           }
-        } else if (b.kind === 'rail') {
-          const tx = b.x - cos(b.a) * 46, ty = b.y - sin(b.a) * 46;
-          glow(b.x, b.y, 24, col + 'aa');
-          line(b.x, b.y, tx, ty, col + '77', 7.5);
-          line(b.x, b.y, tx, ty, col, 4.2);
-          line(b.x, b.y, b.x - cos(b.a) * 32, b.y - sin(b.a) * 32, white, 1.8);
-          bLine(b.x, b.y, tx, ty, col, 5.5, 0.85);
-        } else if (b.kind === 'salvo') {
-          const tx = b.x - cos(b.a) * 20, ty = b.y - sin(b.a) * 20;
-          line(b.x, b.y, tx, ty, col + '66', 4.5);
-          local(b.x, b.y, b.a, () => {
-            glow(0, 0, 18, col + '99');
-            poly([9.5, 0, -6, 4.4, -3.5, 0, -6, -4.4], col, white, 1.0);
-          });
-          bGlow(b.x, b.y, 18, col, 0.68);
-        } else if (b.kind === 'flak') {
-          glow(b.x, b.y, 16, col + '99');
-          line(b.x, b.y, b.x - cos(b.a) * 14, b.y - sin(b.a) * 14, col, 3.8);
-          dot(b.x, b.y, 2.8, white);
-          bGlow(b.x, b.y, 14, col, 0.55);
         } else {
-          const tx = b.x - cos(b.a) * 24, ty = b.y - sin(b.a) * 24;
-          glow(b.x, b.y, 20, col + '88');
-          line(b.x, b.y, tx, ty, col + '66', b.homing ? 7.2 : 6.0);
-          line(b.x, b.y, tx, ty, col, b.homing ? 4.2 : 3.4);
-          dot(b.x, b.y, 3.0, white);
-          bGlow(b.x, b.y, 16, col, 0.55);
+          const rail=b.kind==='rail', flak=b.kind==='flak', guided=b.homing || b.kind==='salvo';
+          const len=rail?46:flak?14:guided?20:24;
+          const w=rail?3:flak?3.1:guided?4:2.6;
+          local(b.x,b.y,b.a,()=>{
+            glow(0,0,rail?22:15,col+'85');
+            if(guided) {
+              poly([-3,0,-len,1,-len,-1],col+'8a');
+              slammer(col);
+            } else {
+              poly([4,0,-4,w,-len,0,-4,-w],col);
+              poly([3,0,-3,1.3,rail?-33:-9,0,-3,-1.3],white);
+              if(rail) facet('M-5 2 L-24 6 L-14 2 Z M-5 -2 L-24 -6 L-14 -2 Z',col);
+            }
+          });
+          if(rail) bLine(b.x,b.y,b.x-cos(b.a)*len,b.y-sin(b.a)*len,col,5.5,.75);
+          else bGlow(b.x,b.y,15,col,.52);
         }
       }
       if (fastShots) {
@@ -5045,10 +5051,11 @@
         const col = b.col || red;
         const br = b.r || 6;
         if (!fastHaz) glow(b.x, b.y, br * 3.4, col + 'aa');
-        dot(b.x, b.y, br + 1.2, '#14050c');
-        dot(b.x, b.y, br, col, white, 1.3);
-        dot(b.x, b.y, br * 0.45, white);
-        if (!fastHaz || hi % 3 === 0) bGlow(b.x, b.y, br * 2.8, col, 0.62);
+        // The black keyline remains visible over beams, even at low quality.
+        ringPoly(b.x,b.y,br+1.9,8,pi/8,'#14051b');
+        ringPoly(b.x,b.y,br+.35,8,pi/8,col,white,1.1);
+        ringPoly(b.x,b.y,br*.65,4,0,white);
+        if (!fastHaz || hi%3===0) bGlow(b.x,b.y,br*2.8,col,.5);
       }
 
       // Ship Exhaust Ribbons & Spectral Dash Ghosts
@@ -5097,10 +5104,11 @@
         const pulse = 0.5 + 0.5 * sin(t * 8);
         glow(rx, ry, 92, rev > 0 ? '#4df5a844' : '#ff4b6e40');
         c.save();
-        c.setLineDash([8, 6]);
+        c.setLineDash([18,7]);
         c.lineDashOffset = -t * 32;
         dot(rx, ry, 76, rev > 0 ? '#4df5a812' : '#ff4b6e0f', rev > 0 ? emerald : red, 2.2);
         c.restore();
+        local(rx,ry,0,()=>radial(4,0,()=>facet('M58 0 L70 -6 L66 0 L70 6 Z',rev>0?emerald:red)));
         if (rev > 0) {
           c.beginPath();
           c.arc(rx, ry, 76, -pi / 2, -pi / 2 + rev * tau);
@@ -5117,16 +5125,14 @@
           const dCol = wSyn.has('stormSwarm') ? cyan : emerald;
           local(d[0], d[1], d[2], () => {
             glow(0, 0, 16, dCol + '66');
-            poly([11, 0, -7, 6, -4, 0, -7, -6], dCol, white, .95);
+            slammer(dCol);
           });
           bGlow(d[0], d[1], 14, dCol, 0.45);
         }
         for (const tr of (wm.tu || [])) {
           local(tr[0], tr[1], tr[2], () => {
             glow(0, 0, 18, '#4df5a866');
-            ringPoly(0, 0, 10, 6, 0, '#0f2422', emerald, 1.5);
-            line(4, 0, 15, 0, wSyn.has('deadeyeMatrix') ? white : emerald, 2.3);
-            dot(0, 0, 3.2, white);
+            turret(wSyn.has('deadeyeMatrix'));
           });
           bGlow(tr[0], tr[1], 16, emerald, 0.5);
         }
@@ -5139,18 +5145,18 @@
             const bx = wm.x + cos(ba) * orbR, by = wm.y + sin(ba) * orbR;
             local(bx, by, clock * 14, () => {
               glow(0, 0, 18, '#4ef2ff66');
-              ringPoly(0, 0, 10.5, 4, 0, cyan, white, 1.5);
+              blade(cyan);
             });
             bGlow(bx, by, 16, cyan, 0.55);
           }
         }
         if (wm.down) {
           c.globalAlpha = 0.45;
-          drawShip(wm.x, wm.y, wm.aim, 1, wm.s);
+          drawShip(wm.x,wm.y,wm.aim,1,wm.s,false,wm.overT>0);
           c.globalAlpha = 1;
           drawReviveBeacon(wm.x, wm.y, wm.rev || 0, wm.name);
         } else {
-          drawShip(wm.x, wm.y, wm.aim, 1, wm.s);
+          drawShip(wm.x,wm.y,wm.aim,1,wm.s,false,wm.overT>0);
           if (wm.sh > 0) ringPoly(wm.x, wm.y, 27, 6, t * 0.6, '#4ef2ff10', '#4ef2ff88', 1.4);
           if (wm.inv > 0) dot(wm.x, wm.y, 26, '#4ef2ff18', cyan, 1.5);
           if (wm.overT > 0) {
@@ -5316,12 +5322,14 @@
       const botBg = gfx.hudGlass ? cgHud.botBg : '#070c1cf6';
       box(0, 660, W, 60, botBg);
       line(0, 660, W, 660, '#4ef2ff22', 1.2);
-      const equipped = mods.map((m, i) => m ? [cards[i][0] + ' ×' + m, cards[i][3]] : null).filter(Boolean);
+      const equipped = mods.map((m, i) => m ? [cards[i][0] + ' ×' + m, cards[i][3], i] : null).filter(Boolean);
       if (!equipped.length) {
         tag('WASD Fly   ·   LMB Fire   ·   E Auto-Fire   ·   SPACE Dash   ·   Q Overdrive', 26, 690, mut, 'left', 12.5);
       } else {
-        equipped.slice(0, 8).forEach(([str, col], i) => {
-          tag(str, 24 + (i % 4) * 226, 678 + 23 * floor(i / 4), col, 'left', 13);
+        equipped.slice(0, 8).forEach(([str, col, id], i) => {
+          const x = 24 + (i % 4) * 226, y = 678 + 23 * floor(i / 4);
+          drawModEmblem(id, x, y, .34);
+          tag(str, x + 17, y, col, 'left', 13);
         });
         if (equipped.length > 8) {
           tag('+' + (equipped.length - 8) + ' MORE  [C]', 932, 701, mut, 'left', 11);
@@ -5344,7 +5352,7 @@
         // 4 crisp targeting brackets
         for (let k = 0; k < 4; k++) {
           const ba = k * pi * 0.5 + pi * 0.25;
-          line(mx + cos(ba) * (retR - 3), my + sin(ba) * (retR - 3), mx + cos(ba) * (retR + 4), my + sin(ba) * (retR + 4), retCol, 1.6);
+          local(mx,my,ba,()=>poly([retR-4,0,retR+5,2.4,retR+3,0,retR+5,-2.4],retCol));
         }
         // Left micro-arc: Dash recharge
         const dFrac = clamp(1 - p.cd / dashMax);
@@ -5359,7 +5367,7 @@
       } else {
         dot(mx, my, 10, null, retCol, 1.5);
       }
-      dot(mx, my, 2.3, white);
+      ringPoly(mx,my,2.6,4,0,white);
     }
 
     function drawGfxSlider(x, y, w) {
@@ -5472,30 +5480,48 @@
       });
     }
 
-    function splash() {
-      box(0, 0, W, H, grad(0, 0, 920, 0, '#050814fc', '#050814ec', '#05081400'));
-      btn(74, 24, 146, 36, '←  Arcade Hub', () => { window.location.href = '../../index.html'; }, false);
-      tag(genre, 74, 134, accent, 'left', 16);
-      if (gfx.hudGlass) {
-        glow(165, 224, 135, '#ffb84d18');
-        c.save();
-        c.shadowColor = '#ffb84d44';
-        c.shadowBlur = 22;
-        txt(title.toUpperCase(), 70, 218, 72, white, 'left', 900);
-        c.restore();
-        cFontCache = '';
-      } else {
-        txt(title.toUpperCase(), 70, 218, 72, white, 'left', 900);
+    // A cut-letter wordmark, independent of installed fonts.
+    const letterforms = {
+      H:'M0 0 H8 V15 H22 V0 H30 V40 H22 V23 H8 V40 H0 Z',
+      E:'M0 0 H31 L26 8 H0 Z M0 16 H26 L21 23 H8 V32 H30 L25 40 H0 Z',
+      L:'M0 0 H8 V32 H30 L25 40 H0 Z',
+      I:'M10 0 H19 V40 H10 Z',
+      O:'M0 8 L8 0 H24 L32 8 V32 L24 40 H8 L0 32 Z M8 11 V29 L11 32 H21 L24 29 V11 L21 8 H11 Z',
+      S:'M1 8 L9 0 H32 L27 8 H10 V16 H24 L31 23 V32 L23 40 H0 L5 32 H22 V24 H8 L1 17 Z',
+      B:'M0 0 H23 L30 7 V15 L25 20 L30 25 V33 L23 40 H0 Z M8 8 V16 H22 V8 Z M8 24 V32 H22 V24 Z',
+      R:'M0 0 H24 L31 7 V18 L23 25 L33 40 H23 L13 24 H8 V40 H0 Z M8 8 V16 H22 V8 Z',
+      A:'M0 40 L10 0 H22 L32 40 H23 L21 31 H10 L8 40 Z M12 24 H19 L16 9 Z',
+      C:'M0 8 L8 0 H32 L27 8 H11 L8 11 V29 L11 32 H32 L27 40 H8 L0 32 Z'
+    };
+    function wordmark(x,y) {
+      c.save();
+      c.translate(x,y);
+      c.transform(1.31,0,-.24,1.58,0,0);
+      let tint = '#f1ffff';
+      for (const ch of 'HELIOS BREACH') {
+        if (ch===' ') {tint = '#66f6e7';c.translate(15,0);continue;}
+        facet(letterforms[ch],tint);
+        c.translate(ch==='I'?31:37,0);
       }
-      box(75, 282, 86, 5, grad(75, 282, 161, 282, accent, cyan), 2.5);
-      intro.forEach((s, i) => txt(s, 75, 330 + i * 31, 19, '#dee6f2', 'left', 500));
-      btn(75, 462, 224, 58, cta, begin, true);
-      btn(313, 462, 192, 58, 'Online Co-op  (2P)', () => openCoopLobby(), false, cyan);
-      btn(519, 462, 146, 58, 'Codex  [C]', () => openCodex(), false);
-      tag('ENTER FOR SOLO   ·   ONLINE 2P CO-OP   ·   C FOR CODEX', 75, 544, mut, 'left', 13);
-      drawGfxSlider(845, 444, 360);
-      tag('C  CODEX     E  AUTO-FIRE     M  SOUND     F  FULLSCREEN     ESC  PAUSE', 75, 654);
-      tag(record(), 1205, 654, accent, 'right');
+      c.restore();
+    }
+
+    function splash() {
+      box(0,0,W,H,grad(0,0,900,0,'#030610fa','#040816db','#04071800'));
+      btn(74,24,146,36,'←  Arcade Hub',()=>{ window.location.href = '../../index.html'; });
+      tag('04   /   DYSON CORONA',78,137,accent,'left',15);
+      line(293,137,638,137,'#ffffff30',1);
+      wordmark(85,180);
+      poly([76,271,156,271,149,276,76,276],cyan);
+      poly([162,271,183,271,176,276,155,276],accent);
+      intro.forEach((s,i)=>txt(s,76,325+i*32,19,'#dbe8fa','left',500));
+      btn(75,462,224,58,'Solo flight   ↗',begin,true,cyan);
+      btn(313,462,192,58,'Online co-op  (2P)',()=>openCoopLobby(),false,cyan);
+      btn(519,462,146,58,'Codex  [C]',()=>openCodex(),false);
+      drawGfxSlider(845,444,360);
+      line(75,625,782,625,'#6fe8fa33',1);
+      tag('ENTER  SOLO     E  AUTO-FIRE     M  SOUND     F  FULLSCREEN     ESC  PAUSE',75,654);
+      tag(record(),1205,654,accent,'right');
     }
 
     function modal(head, sub, label, fn) {
@@ -5514,47 +5540,11 @@
       tag('SETTINGS SAVE AUTOMATICALLY  ·  LIVE PREVIEW  ·  E TOGGLES AUTO-FIRE', 640, 596, '#7e93b4', 'center', 10.5);
     }
 
-    function drawModEmblem(k, x, y, sc = 1) {
-      const col = cards[k][3];
-      glow(x, y, 42 * sc, col + '33');
-      if (k === 24) {
-        // Null Core Keystone: rotating magenta octagon + hollow singularity core + disable slash
-        ringPoly(x, y, 30 * sc, 8, t * .38, '#170824', col, max(1.4, 2.2 * sc));
-        dot(x, y, 13.5 * sc, '#050814', white, max(1.1, 1.6 * sc));
-        line(x - 19 * sc, y + 19 * sc, x + 19 * sc, y - 19 * sc, col, max(1.4, 2.4 * sc));
-        dot(x, y, 4.2 * sc, col);
-        return;
-      }
-      if (k === 25) {
-        // Righteous Fire: blazing double solar ring + incandescent white-gold core
-        dot(x, y, 28 * sc, '#ff591c22', '#ff6d28', max(1.6, 2.6 * sc));
-        ringPoly(x, y, 21 * sc, 8, -t * .85, null, accent, max(1.2, 1.8 * sc));
-        dot(x, y, 10 * sc, accent, white, max(1, 1.4 * sc));
-        return;
-      }
-      if (k === 26) {
-        // Solar Expanse: expanding concentric shockwave rings + 4 outward expansion vectors
-        const pulse = 1 + 0.08 * sin(t * 4.2);
-        dot(x, y, 29 * sc * pulse, '#ff9f4318', col, max(1.5, 2.2 * sc));
-        dot(x, y, 18 * sc, null, '#ffd27d99', max(1.1, 1.5 * sc));
-        for (let i = 0; i < 4; i++) {
-          const a0 = i * pi * 0.5 + pi * 0.25 + t * 0.35;
-          const r1 = 10 * sc, r2 = 25 * sc;
-          line(x + cos(a0) * r1, y + sin(a0) * r1, x + cos(a0) * r2, y + sin(a0) * r2, '#ffe0a3', max(1.2, 1.8 * sc));
-          dot(x + cos(a0) * r2, y + sin(a0) * r2, max(1.5, 2.2 * sc), white);
-        }
-        dot(x, y, 7.5 * sc, col, white, max(1, 1.4 * sc));
-        return;
-      }
-      ringPoly(x, y, 30 * sc, 6, t * .38 + k * .2, null, col, max(1.2, 2 * sc));
-      ringPoly(x, y, 16.5 * sc, 3 + (k % 5), -t * .72 + k * .3, col);
-    }
-
     function drawFoeBody(e, x, y, a, r, f, warping = false, shielded = false) {
       const hi = gfxQ >= 26;
       const eCol = e.elite === 1 ? cyan : e.elite === 2 ? accent : e.elite === 3 ? red : f;
       if (mode === 'play' && (e.boss || e.elite > 0 || (hi && e.r >= 17))) {
-        bGlow(x, y, r * (e.boss ? 2.4 : e.elite > 0 ? 2.1 : 1.5), eCol, e.boss ? 0.72 : e.elite > 0 ? 0.62 : 0.32);
+        bGlow(x, y, r * (e.boss ? 2.4 : e.elite > 0 ? 2.1 : 1.5), eCol, e.boss ? 0.39 : e.elite > 0 ? 0.62 : 0.32);
       }
       local(x, y, a, () => {
         glow(0, 0, r * (e.elite > 0 ? 2.8 : 2.3), eCol + (e.elite > 0 ? '6a' : '48'));
@@ -5585,168 +5575,136 @@
           }
         }
         const coreCol = e.vuln > 0 ? cyan : e.slow > 0 ? violet : white;
-        const armor = (hiC, loC) => {
-          if (!hi || !e.boss) return hiC;
-          const key = round(r) + '|' + hiC + '|' + loC;
-          let g = bossGradCache.get(key);
-          if (!g) { g = grad(-r, -r, r, r, hiC, loC); bossGradCache.set(key, g); }
-          return g;
-        };
-
+        // A common 20-unit radius keeps the in-game sprites and Codex in sync.
+        c.scale(r/20,r/20);
         if (e.boss) {
-          const v = e.variant || 0;
-          const phase2 = e.max && e.h < e.max * 0.5;
-          if (phase2 && hi) {
-            // Dramatic Phase 2 Enraged Corona Aura
-            glow(0, 0, r * 1.65, '#ff4b6e44');
-            c.beginPath();
-            c.arc(0, 0, r * 1.24, t * 2.4, t * 2.4 + 1.8);
-            paint(null, red + 'aa', 2.2);
-            c.beginPath();
-            c.arc(0, 0, r * 1.24, t * 2.4 + pi, t * 2.4 + pi + 1.8);
-            paint(null, accent + 'aa', 2.2);
-          }
-          if (v === 0) {
-            // BOSS 1: AEGIS PRISM — Octagonal Crystal Citadel + 3 Orbiting Mirror Shields
-            ringPoly(0, 0, r, 8, t * .25, armor('#183c5e', '#07121e'), f, 2.8);
-            ringPoly(0, 0, r * .68, 4, -t * .55, armor('#22527c', '#0b1e33'), accent, 2.2);
-            ringPoly(0, 0, r * .42, 4, t * .8 + pi / 4, cyan, white, 1.6);
-            dot(0, 0, r * 1.18, null, '#4ef2ff44', 1.3);
-            for (let i = 0; i < 3; i++) {
-              const ma = t * 1.1 + i * tau / 3;
-              const mx0 = cos(ma) * r * 1.18, my0 = sin(ma) * r * 1.18;
-              line(cos(ma) * r * .72, sin(ma) * r * .72, mx0, my0, '#4ef2ff88', 2.4);
-              local(mx0, my0, ma, () => {
-                ringPoly(0, 0, r * .24, 6, 0, armor('#1a4468', '#091826'), white, 1.9);
-                dot(0, 0, r * .10, accent);
-              });
-            }
-            glow(0, 0, r * .36, '#ffffff88');
-            dot(0, 0, r * .18, white);
-          } else if (v === 1) {
-            // BOSS 2: HYDRA FOUNDRY — Twin-Hulled Industrial Forge Carrier + 3 Hangar Bays
-            poly([r * 1.05, 0, r * .45, -r * .82, -r * .86, -r * .72, -r * .58, 0, -r * .86, r * .72, r * .45, r * .82], armor('#2e1b4a', '#10081c'), f, 2.8);
-            poly([r * .62, -r * .24, -r * .55, -r * .56, -r * .38, -r * .18], armor('#44246e', '#1c0f2e'), emerald, 1.5);
-            poly([r * .62, r * .24, -r * .55, r * .56, -r * .38, r * .18], armor('#44246e', '#1c0f2e'), emerald, 1.5);
-            for (let i = 0; i < 3; i++) {
-              const ba = i * tau / 3 + pi / 3;
-              local(cos(ba) * r * .62, sin(ba) * r * .62, ba, () => {
-                box(-r * .16, -r * .18, r * .36, r * .36, '#0d1d24', 4, emerald, 1.9);
-                dot(r * .04, 0, r * .10, accent);
-              });
-            }
-            glow(0, 0, r * .58, '#4df5a877');
-            ringPoly(0, 0, r * .28, 6, t * 1.4, '#0c2924', emerald, 2.2);
-            dot(0, 0, r * .14, white);
-          } else {
-            // BOSS 3: THE DYSON HEART — Collapsing Black-Hole Singularity + Counter-Rotating Dyson Rings
-            if (hi) {
-              // Swirling Accretion Disk Gravitational Lensing Halo
-              c.save();
-              c.globalCompositeOperation = 'lighter';
-              glow(0, 0, r * 1.45, '#ff4b6e44');
-              for (let i = 0; i < 3; i++) {
-                c.beginPath();
-                c.ellipse(0, 0, r * 1.32, r * 0.42, t * 0.35 + i * 0.25, 0, tau);
-                paint(null, i === 0 ? '#ffb84d55' : '#ff4b6e44', 2.2);
-              }
-              c.restore();
-            }
-            for (let i = 0; i < 6; i++) {
-              const sa = t * .45 + i * tau / 6;
-              c.beginPath();
-              c.arc(0, 0, r * 1.08, sa, sa + .72);
-              paint(null, accent, 4.4);
-            }
-            for (let i = 0; i < 4; i++) {
-              const sa = -t * .85 + i * tau / 4;
-              c.beginPath();
-              c.arc(0, 0, r * .82, sa, sa + 1.05);
-              paint(null, f, 3.4);
-            }
-            for (let i = 0; i < 8; i++) {
-              const fa = i * tau / 8 - t * .35;
-              const tip = r * (.86 + .16 * sin(t * 7 + i * 2));
-              line(cos(fa) * r * .52, sin(fa) * r * .52, cos(fa) * tip, sin(fa) * tip, '#ffb84ddd', 2.2);
-            }
-            glow(0, 0, r * .82, '#ff4b6e99');
-            dot(0, 0, r * .46, '#030108', white, 3.0);
-            dot(0, 0, r * .36, '#030108', accent, 1.5);
-          }
+          drawWarden(e,f,coreCol);
           return;
         }
-
-        // 10 Distinct Normal Enemy Silhouettes (upgraded with metallic gradients & glowing cores)
-        const tp = e.type || 0;
-        if (tp === 0) {
-          // 0 DART
-          poly([r * 1.25, 0, -r * .85, -r * .82, -r * .38, 0, -r * .85, r * .82], armor('#44162c', '#180710'), f, 2.1);
-          line(-r * .3, 0, r * .8, 0, white, 1.5);
-          dot(r * .15, 0, r * .25, coreCol);
-        } else if (tp === 1) {
-          // 1 WEAVER
-          poly([r * 1.05, 0, 0, -r * .95, -r * .88, 0, 0, r * .95], armor('#361d56', '#140a21'), f, 2.1);
-          line(-r * .6, -r * .65, r * .5, -r * .32, f, 2.1);
-          line(-r * .6, r * .65, r * .5, r * .32, f, 2.1);
-          dot(0, 0, r * .29, coreCol);
-        } else if (tp === 2) {
-          // 2 BASTION
-          ringPoly(0, 0, r, 6, 0, armor('#473018', '#1a1108'), f, 2.6);
-          ringPoly(0, 0, r * .62, 6, pi / 6, armor('#5e3e1c', '#26180a'), accent, 1.3);
-          line(r * .45, -r * .42, r * 1.12, -r * .42, f, 3.4);
-          line(r * .45, r * .42, r * 1.12, r * .42, f, 3.4);
-          dot(0, 0, r * .28, coreCol);
-        } else if (tp === 3) {
-          // 3 SPLITTER
-          poly([r * 1.05, -r * .12, 0, -r * 1.02, -r * 1.02, -r * .12], armor('#4c1a3c', '#1e0917'), f, 2.1);
-          poly([r * 1.05, r * .12, 0, r * 1.02, -r * 1.02, r * .12], armor('#4c1a3c', '#1e0917'), f, 2.1);
-          line(-r * .85, 0, r * .85, 0, white, 1.6);
-          dot(0, 0, r * .26, coreCol);
-        } else if (tp === 4) {
-          // 4 LANCER
-          poly([r * .4, -r * .58, -r * 1.05, -r * .38, -r * .75, 0, -r * 1.05, r * .38, r * .4, r * .58], armor('#183b52', '#0a1822'), f, 2.1);
-          line(r * .2, -r * .32, r * 1.38, -r * .18, cyan, 2.5);
-          line(r * .2, r * .32, r * 1.38, r * .18, cyan, 2.5);
-          dot(r * .2, 0, r * .30, e.aimLock > 0 ? red : coreCol);
-        } else if (tp === 5) {
-          // 5 NOVA CHARGER
-          const flared = e.aimLock > 0 || e.lunge > 0;
-          poly([r * 1.38, 0, r * .1, -r * .82, -r * .92, -r * .48, -r * .58, 0, -r * .92, r * .48, r * .1, r * .82], armor('#522212', '#1d0b05'), flared ? white : f, 2.3);
-          if (flared) glow(-r * .7, 0, r * 1.25, '#ff7a33cc');
-          dot(r * .35, 0, r * .27, flared ? white : '#ffd447');
-        } else if (tp === 6) {
-          // 6 PULSE MORTAR
-          ringPoly(0, 0, r, 8, t * .3, armor('#1c3f20', '#0b190d'), f, 2.3);
-          for (let i = 0; i < 4; i++) {
-            const la = i * pi * .5 + pi / 4;
-            line(cos(la) * r * .72, sin(la) * r * .72, cos(la) * r * 1.18, sin(la) * r * 1.18, f, 2.7);
-          }
-          dot(0, 0, r * .46, '#1a3b1a', f, 1.9);
-          dot(0, 0, r * .25, white);
-        } else if (tp === 7) {
-          // 7 AEGIS RELAY
-          dot(0, 0, r, armor('#133b52', '#071722'), f, 2.1);
-          ringPoly(0, 0, r * .58, 3, t * 1.6, '#133a4f', white, 1.5);
-          for (let i = 0; i < 3; i++) {
-            const na = -t * 1.2 + i * tau / 3;
-            dot(cos(na) * r * 1.05, sin(na) * r * 1.05, r * .19, white, cyan, 1.3);
-          }
-        } else if (tp === 8) {
-          // 8 VOID BLINKER
-          poly([r * 1.12, 0, -r * .25, -r * .96, -r * .85, -r * .35, -r * .2, 0, -r * .85, r * .35, -r * .25, r * .96], armor('#441657', '#190721'), f, 2.1);
-          dot(-r * .75, -r * .65, r * .15, '#e85cffcc');
-          dot(-r * .75, r * .65, r * .15, '#e85cffcc');
-          dot(r * .25, 0, r * .25, coreCol);
-        } else {
-          // 9 FLARE LEECH
-          dot(0, 0, r * .95, armor('#4d300b', '#1d1103'), f, 2.3);
-          for (let i = 0; i < 4; i++) {
-            const va = t * 1.5 + i * pi * .5;
-            poly([cos(va) * r * .5, sin(va) * r * .5, cos(va - .22) * r * 1.22, sin(va - .22) * r * 1.22, cos(va + .22) * r * 1.22, sin(va + .22) * r * 1.22], f);
-          }
-          dot(0, 0, r * .44, '#ff6d28', white, 1.5);
+        const primed = e.aimLock > 0 || e.lunge > 0;
+        switch (e.type || 0) {
+          case 0: // Dart
+            pair(() => {
+              facet('M25 0 L-18 17 L-11 6 L-5 8 Z',f);
+              facet('M18 0 L-4 5 L-12 1 Z',coreCol);
+            });
+            break;
+          case 1: // Weaver
+            pair(() => {
+              facet('M21 0 L0 20 L-19 8 L-9 8 L0 13 Z',f);
+              facet('M11 0 L-3 7 L-19 0 L-3 3 Z',f);
+            });
+            facet('M9 0 L-2 3 L-6 0 L-2 -3 Z',coreCol);
+            break;
+          case 2: // Bastion
+            pair(() => {
+              facet('M17 10 L9 18 L-10 18 L-21 0 L-13 0 L-7 12 Z',f);
+              facet('M23 5 L15 10 L-6 10 L-10 5 Z',f);
+              facet('M23 5 L15 10 L9 10 Z',coreCol);
+            });
+            ringPoly(0,0,5,4,0,coreCol);
+            break;
+          case 3: // Splitter
+            pair(() => {
+              c.save(); c.translate(0,1+sin(t*4));
+              facet('M21 3 L0 20 L-21 3 L0 9 Z',f);
+              facet('M10 3 L0 7 L-10 3 Z',coreCol);
+              c.restore();
+            });
+            break;
+          case 4: // Lancer
+            pair(() => {
+              facet('M28 3 L3 12 L-21 8 L-11 3 L2 7 Z',f);
+              facet('M28 3 L9 8 L6 5 Z',coreCol);
+            });
+            facet('M10 0 L0 4 L-15 0 L0 -4 Z',primed ? red : coreCol);
+            if (primed) glow(11,0,15,'#ff365fbb');
+            break;
+          case 5: // Nova Charger
+            if (primed) glow(-13,0,29,'#ff7a33cc');
+            pair(() => {
+              facet('M27 0 L3 17 L-20 10 L3 10 Z',primed ? white : f);
+              facet('M8 0 L-17 7 L-10 0 Z',f);
+            });
+            facet('M17 0 L2 3 L-3 0 L2 -3 Z',primed ? white : '#ffe379');
+            break;
+          case 6: // Pulse Mortar
+            radial(4,t*.32,()=>{
+              facet('M19 -8 L19 8 L10 4 L10 -4 Z M17 9 L9 17 L8 8 Z',f);
+            });
+            ringPoly(0,0,7,4,-t,coreCol);
+            break;
+          case 7: // Aegis Relay
+            radial(3,-t*.92,()=>{
+              facet('M21 0 L9 14 L13 0 L9 -14 Z M10 0 L-2 8 L3 0 Z',f);
+              ringPoly(21,0,3.4,4,0,coreCol);
+            });
+            ringPoly(0,0,5,3,t,coreCol);
+            break;
+          case 8: // Void Blinker
+            facet('M23 0 L-7 -20 L-18 -7 L-6 -12 Z M14 3 L-6 20 L-17 7 L-6 11 Z',f);
+            facet('M11 0 L-5 6 L-1 0 L-12 -5 Z',coreCol);
+            facet('M-7 0 L-14 3 L-21 0 L-14 -3 Z',f);
+            break;
+          case 9: // Flare Leech
+            radial(4,t*1.5,()=>{
+              facet('M24 0 L11 6 L2 14 L6 4 L11 -6 Z',f);
+              facet('M24 0 L11 6 L14 0 Z',coreCol);
+            });
+            ringPoly(0,0,6,4,t*1.5,'#ff7632');
+            break;
         }
       });
+    }
+
+    function drawWarden(e,f,core) {
+      const enraged = e.max && e.h < e.max*.5;
+      const spin = t*(enraged ? 1.5 : 1);
+      const ice = enraged ? '#ffbc94' : core;
+      if (enraged) {
+        glow(0,0,35,'#ff244f63');
+        radial(8,-t*.65,()=>facet('M26 0 L21 -1 L21 1 Z',red));
+      }
+      switch (e.variant || 0) {
+        case 0: // Aegis Prism — four luminous beams and three orbiting mirrors
+          radial(8,spin*.24,()=>{
+            facet('M20 -7 L20 7 L13 3 L10 0 L13 -3 Z',f);
+            facet('M20 -7 L20 7 L17 1 Z',ice);
+          });
+          radial(4,-spin*.5,()=>facet('M14 0 L4 4 L1 0 L4 -4 Z',ice));
+          radial(3,spin,()=>{
+            facet('M27 0 L21 6 L23 0 L21 -6 Z',ice);
+            facet('M22 0 L19 3 L16 0 L19 -3 Z',f);
+          });
+          ringPoly(0,0,5,4,t,f);
+          ringPoly(0,0,3,4,t,white);
+          break;
+        case 1: // Hydra Foundry — three fabricators between two armored hulls
+          pair(()=>{
+            facet('M22 0 L9 17 L-18 14 L-11 9 L5 12 Z',f);
+            facet('M22 0 L9 17 L5 12 Z M-18 14 L-11 9 L-7 10 Z',ice);
+            facet('M13 6 L4 10 L-16 7 L-20 4 Z',f);
+          });
+          for (let j=-1;j<=1;j++) {
+            local(j*10,0,spin*.6,()=>{
+              radial(3,0,()=>facet('M5 -2.7 L5 2.7 L2.8 0 Z',ice));
+              ringPoly(0,0,2+.48*sin(5*t+j),4,0,enraged?accent:emerald);
+            });
+          }
+          break;
+        case 2: // Dyson Heart — counter-rotating solar vanes around an eclipse
+          radial(12,spin*.45,()=>{
+            facet('M21 -4 L17 4 L12 2 L15 0 Z',f);
+            facet('M21 -4 L17 4 L17 1 Z',ice);
+          });
+          radial(6,-spin*.72,()=>{
+            facet('M14 -5 L12 5 L8 5 L11 0 Z',accent);
+          });
+          glow(0,0,16,'#ff721bba');
+          dot(0,0,8,'#050410',ice,.8);
+          facet('M-14 0 L-7 -.8 L-3 0 L-7 .8 Z M14 0 L7 -.8 L3 0 L7 .8 Z',accent);
+          break;
+      }
     }
 
     function drawFoeSpecimen(f, x, y, sc = 1, showTelegraph = false) {
@@ -5796,18 +5754,18 @@
         const dy = cy + (targets[0].y - cy) * (u < .65 ? u / .65 : 1 - (u - .65) / .35);
         const ang = u < .65 ? atan2(targets[0].y - cy, targets[0].x - (x + 165)) : atan2(cy - targets[0].y, (x + 165) - targets[0].x);
         targets.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 15, 3 + i, t * .6, '#1c1229', red, 1.8);
+          drawFoeBody({type:0},tg.x,tg.y,pi,15,red);
           dot(tg.x, tg.y, 4, white);
         });
         local(dx, dy, ang, () => {
           glow(0, 0, 18, '#4ef2ff77');
-          poly([12, 0, -8, 6.5, -5, 0, -8, -6.5], cyan, white, 1);
+          slammer(cyan);
         });
         // Companion orbiting drone
         const oa = t * 2.4;
         local(x + 120 + cos(oa) * 44, cy + sin(oa) * 34, oa + pi / 2, () => {
           glow(0, 0, 14, '#4ef2ff66');
-          poly([10, 0, -7, 5.5, -4, 0, -7, -5.5], cyan, white, .9);
+          slammer(cyan);
         });
         if (u > .55 && u < .92) {
           const rad = 10 + ((u - .55) / .37) * 38;
@@ -5828,7 +5786,7 @@
         targets.forEach((tx, i) => {
           const hitAt = (tx - (x + 132)) / 490;
           const dtHit = u - hitAt;
-          ringPoly(tx, cy, 17, 6, t * .5 + i, '#1c1229', violet, 1.8);
+          drawFoeBody({type:1},tx,cy,pi,17,violet);
           dot(tx, cy, 4.5, dtHit > 0 && dtHit < .16 ? accent : white);
           if (dtHit > 0 && dtHit < .35) {
             const p0 = dtHit / .35;
@@ -5855,20 +5813,20 @@
           const bx = cx + cos(ba) * orbR, by = cy + sin(ba) * orbR;
           local(bx, by, t * 14, () => {
             glow(0, 0, 15, '#4ef2ff66');
-            ringPoly(0, 0, 9.5, 4, 0, cyan, white, 1.4);
+            blade(cyan);
           });
         }
         // Incoming hostiles & bullets around perimeter
         for (let i = 0; i < 4; i++) {
           const a = i * tau / 4 + .4;
           const ex = cx + cos(a) * 185, ey = cy + sin(a) * 52;
-          ringPoly(ex, ey, 12, 3, a + pi, '#1c1229', red, 1.5);
+          drawFoeBody({type:0},ex,ey,pi,12,red);
         }
       } else if (synId === 'seekerArc') {
         drawShip(x + 106, cy, 0, .92);
         const targets = [{ x: x + 410, y: cy - 16 }, { x: x + 510, y: cy + 28 }, { x: x + 566, y: cy - 26 }];
         targets.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 15, 4 + (i % 3), t * .5, '#1c1229', accent, 1.8);
+          drawFoeBody({type:0},tg.x,tg.y,pi,15,accent);
           dot(tg.x, tg.y, 4, white);
         });
         const u = (t * .85) % 1;
@@ -5901,7 +5859,7 @@
         // Arena wall highlight
         line(x + 220, wallY - 4, x + 430, wallY - 4, '#4ef2ff44', 2);
         targets.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 15, 3 + i * 2, t * .6, '#1c1229', red, 1.8);
+          drawFoeBody({type:0},tg.x,tg.y,pi,15,red);
           dot(tg.x, tg.y, 4, white);
         });
         const u = (t * .88) % 1;
@@ -5937,7 +5895,7 @@
         const wellR = 64;
         glow(wx, wy, wellR * .95, '#c678ff35');
         dot(wx, wy, wellR * (.86 + .08 * sin(t * 9)), '#c678ff0e', '#c678ff55', 1.3);
-        ringPoly(wx, wy, 20 + sin(t * 10) * 3, 6, t * 2.4, '#130722', violet, 1.8);
+        vortex(wx,wy,21);
         dot(wx, wy, 7, '#05020c', white, 1.4);
         const baseOffs = [[-108, -36], [116, -28], [46, 54]];
         baseOffs.forEach(([ox, oy], i) => {
@@ -5947,7 +5905,7 @@
             line(wx, wy, ex, ey, violet, 2.2);
             line(wx, wy, ex, ey, white, .9);
           }
-          ringPoly(ex, ey, 13, 3 + i, t * .8 + i, '#1c1229', red, 1.7);
+          drawFoeBody({type:0},ex,ey,pi,13,red);
           dot(ex, ey, 3.5, violet);
         });
         if (u >= .72) {
@@ -5981,7 +5939,7 @@
           }
           // Hostiles caught near wake
           const hy = cy + (i % 2 === 0 ? -34 : 34);
-          ringPoly(ex + 22, hy, 12, 4, t * .6, '#1c1229', red, 1.6);
+          drawFoeBody({type:0},ex + 22,hy,pi,12,red);
           dot(ex + 22, hy, 3.5, u >= .64 ? accent : white);
         });
         drawShip(shipX, cy, 0, .92);
@@ -6000,13 +5958,11 @@
           const ang = i === 0 ? atan2(targets[1].y - pd.y, targets[1].x - pd.x) : atan2(targets[2].y - pd.y, targets[2].x - pd.x);
           local(pd.x, pd.y, ang, () => {
             glow(0, 0, 18, '#4df5a888');
-            ringPoly(0, 0, 10, 6, 0, '#0f2422', emerald, 1.6);
-            line(4, 0, 15, 0, white, 2.2);
-            dot(0, 0, 3.2, accent);
+            turret(true);
           });
         });
         targets.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 15, 5 + (i % 2), t * .5, '#1c1229', violet, 1.8);
+          drawFoeBody({type:1},tg.x,tg.y,pi,15,violet);
           dot(tg.x, tg.y, 4, u > .28 && u < .72 ? accent : white);
         });
         if (u > .25 && u < .75) {
@@ -6035,7 +5991,7 @@
         line(x + 120, cy, shipX, cy, '#c678ff55', 2);
         c.restore();
         targets.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 13, 3 + (i % 3), t * .7 + i, '#142033', red, 1.7);
+          drawFoeBody({type:0},tg.x,tg.y,pi,13,red);
           dot(tg.x, tg.y, 3.5, u > .32 && u < .82 ? '#5cf2ff' : white);
         });
         drawShip(shipX, cy, 0, .92);
@@ -6065,7 +6021,7 @@
         for (let i = 0; i < 4; i++) {
           const a = i * tau / 4 + .5;
           const ex = cx + cos(a) * 112, ey = cy + sin(a) * 44;
-          ringPoly(ex, ey, 13, 5, t * .4 + i, '#102438', cyan, 1.7);
+          drawFoeBody({type:7},ex,ey,pi,13,cyan);
           dot(ex, ey, 3.8, cyan);
         }
       } else {
@@ -6081,7 +6037,7 @@
         // Distant hostile cluster
         const cluster = [{ x: tx, y: cy }, { x: tx + 52, y: cy - 34 }, { x: tx + 44, y: cy + 36 }];
         cluster.forEach((tg, i) => {
-          ringPoly(tg.x, tg.y, 14, 4 + (i % 2), t * .6 + i, '#211026', red, 1.7);
+          drawFoeBody({type:0},tg.x,tg.y,pi,14,red);
           dot(tg.x, tg.y, 3.8, u > .25 && u < .72 ? '#ff66b2' : white);
         });
         // Null Ray firing across arena + 110px Eclipse Pyre eruption
@@ -6166,7 +6122,7 @@
         const sx = x + 136 + u * 450;
         glow(bx, cy, 48, cyan + '26');
         dot(bx, cy, 38, '#4ef2ff14', cyan, 2.2);
-        ringPoly(bx, cy, 26, 6, t * .45, '#17152e', accent, 2);
+        drawFoeBody({type:2},bx,cy,pi,26,accent);
         dot(bx, cy, 7, accent);
         line(x + 136, cy, min(sx, x + 585), cy, '#4ef2ff44', 5);
         line(sx - 44, cy, sx, cy, cyan, 3.6);
@@ -6188,7 +6144,7 @@
           dot(hitX, cy, 3.5, white);
         }
         nodes.forEach((n, i) => {
-          ringPoly(n.x, n.y, 14, 4 + (i % 2), t * .6 + i, '#102235', i === 0 ? '#5cf2ff' : red, 1.7);
+          drawFoeBody({type:0},n.x,n.y,pi,14,i === 0 ? '#5cf2ff' : red);
           dot(n.x, n.y, 3.5, u > .32 ? '#5cf2ff' : white);
         });
         if (u >= .32) {
@@ -6216,7 +6172,7 @@
           dot(bx, cy, 3, white);
         }
         const tx = x + 528;
-        ringPoly(tx, cy, 18, 5, t * .6, '#1c1229', red, 1.8);
+        drawFoeBody({type:0},tx,cy,pi,18,red);
         if (u > .4 && u < .85) {
           dot(tx, cy, 14 + ((u - .4) / .45) * 28, null, accent, 2);
           tag('CRIT +25%', tx, cy - 30, accent, 'center', 10.5);
@@ -6234,7 +6190,7 @@
           line(bx - 30, cy, bx, cy, emerald, 3.2);
           dot(bx, cy, 3.8, white);
         }
-        ringPoly(tx, cy, 19, 6, t * .5, '#112520', emerald, 1.9);
+        drawFoeBody({type:0},tx,cy,pi,19,emerald);
         if (u >= .5) {
           const p0 = (u - .5) / .5;
           c.globalAlpha = 1 - p0;
@@ -6272,7 +6228,7 @@
         glow(bx, cy, 18, cyan + '99');
         line(bx - 36, cy, bx, cy, cyan, 4.2);
         dot(bx, cy, 4.2, white);
-        ringPoly(x + 545, cy, 17, 5, t * .5, '#1c1229', red, 1.8);
+        drawFoeBody({type:0},x + 545,cy,pi,17,red);
         tag('1.5× SHIELD REGEN', cx, y + 20, cyan, 'center', 10.5);
         tag('+18% WEAPON DMG WHILE SHIELDED', x + 465, y + 20, emerald, 'center', 10.5);
       } else {
@@ -6288,7 +6244,7 @@
         for (let i = 0; i < 4; i++) {
           const a = i * tau / 4 + .45;
           const ex = cx + cos(a) * 140, ey = cy + sin(a) * 44;
-          ringPoly(ex, ey, 13, 4, t * .7 + i, '#1c1229', red, 1.7);
+          drawFoeBody({type:0},ex,ey,pi,13,red);
           dot(ex, ey, 3.5, accent);
         }
         tag('0.6s NOVA PULSES (2×)  ·  +55% OVERDRIVE DMG', x + w - 16, y + 18, accent, 'right', 10);
@@ -6609,8 +6565,9 @@
 
         // Synergy Result Emblem
         glow(1106, 169, 44, s.col + '38');
-        ringPoly(1106, 169, 28, 6, t * .45, null, s.col, 2);
-        ringPoly(1106, 169, 16, 3, -t * .85, s.col, white, 1);
+        local(1106,169,t*.34,()=>radial(6,0,()=>facet('M30 0 L21 -7 L21 7 Z',s.col)));
+        drawModEmblem(s.a,1096,169,.37);
+        drawModEmblem(s.b,1116,169,.37);
         tag(s.name, 1106, 208, s.col, 'center', 10);
 
         // Live Animated Preview
@@ -6690,8 +6647,8 @@
 
         // Capstone Mastery Emblem
         glow(1106, 169, 44, cp.col + '38');
-        ringPoly(1106, 169, 28, 8, t * .45, null, cp.col, 2);
-        ringPoly(1106, 169, 16, 4, -t * .85, cp.col, white, 1.1);
+        local(1106,169,t*.38,()=>radial(8,0,()=>facet('M31 0 L22 -5 L22 5 Z',cp.col)));
+        drawModEmblem(cp.mod,1106,169,.7);
         tag(cp.name, 1106, 208, cp.col, 'center', 9.5);
 
         // Live Animated Preview
@@ -7226,12 +7183,11 @@
         const x = 112 + i * 360;
         const h = hit(x, cardY, 336, cardH, () => draft(i));
         const drawCardFrame = (col, highlight = false) => {
-          const fill = gfx.hudGlass
-            ? grad(x, cardY, x, cardY + cardH, h ? '#1d2d4a' : '#121d36', h ? '#101a2e' : '#091022')
-            : (h ? '#19263c' : '#0f172a');
-          if (gfx.hudGlass && (h || highlight)) glow(x + 168, cardY + 100, 130, col + (h ? '26' : '16'));
-          box(x, cardY, 336, cardH, fill, 16, h ? col : (highlight ? accent : '#415072'), h || highlight ? 2.2 : 1.5);
-          if (gfx.hudGlass) line(x + 22, cardY + 1, x + 314, cardY + 1, h ? col + '99' : '#ffffff2c', 1.1);
+          const fill=h?'#11273b':'#0b1427';
+          box(x,cardY,336,cardH,fill,18,h?col:highlight?accent:'#34506a',h?2:1.3);
+          if(gfx.hudGlass) glow(x+168,cardY+100,108,col+(h?'30':'16'));
+          poly([x+18,cardY,x+102,cardY,x+94,cardY+4,x+14,cardY+4],col);
+          poly([x+336,cardY+cardH-47,x+336,cardY+cardH-18,x+318,cardY+cardH,x+289,cardY+cardH],col+'40');
         };
 
         if (draftKind === 'weapon') {
@@ -7254,8 +7210,6 @@
           tag('0' + (i + 1) + '   /   ' + sh.role.toUpperCase(), x + 24, cardY + 28, col, 'left', 12);
           tag('SHIP HULL', x + 312, cardY + 28, violet, 'right', 11);
           drawItemTags(sh, x + 312, cardY + 50, 'right', true);
-          glow(x + 168, cardY + 104, 56, col + '36');
-          dot(x + 168, cardY + 104, 38, null, col + '44', 1.2);
           drawShip(x + 168, cardY + 104, -.35 + sin(t * .9 + i) * .12, 1.72, k);
           txt(sh.name, x + 168, cardY + 174, 25, white, 'center', 800);
           txt(sh.sub, x + 168, cardY + 214, 15, white, 'center', 600);
