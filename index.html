@@ -285,7 +285,7 @@
         </div>
       </a>
 
-      <a class="card" href="games/helios-breach/index.html" style="--accent:#ffb84d; --glow:rgba(255,184,77,0.45); --btn-a:#ffd275; --btn-b:#ff7b4a;">
+      <a class="card" href="games/helios-breach/index.html" style="--accent:#48f4eb; --glow:rgba(72,244,235,0.45); --btn-a:#bafff7; --btn-b:#32e6df;">
         <div class="preview">
           <canvas id="prev4"></canvas>
           <span class="badge">04 // Pure Canvas Arcade Roguelite</span>
@@ -295,7 +295,7 @@
           <div class="genre">Endless Breaches &bull; 3 Unique Dyson Wardens &bull; Online 2P Co-op</div>
           <p class="desc">
             Zero-clutter 16:9 endless arcade roguelite across a fractured Dyson sun. Draft your Weapon &amp; Ship hull,
-            stack 24 mods &amp; 8 duo synergies across 10 enemy classes, battle 3 unique Dyson Wardens every 6 waves,
+            stack 27 mods &amp; 11 duo synergies across 10 enemy classes, battle 3 unique Dyson Wardens every 6 waves,
             and push into deep escalating waves solo or in online 2-player co-op.
           </p>
           <div class="dna">
@@ -303,7 +303,7 @@
             <span class="pill">Nova Drift</span>
             <span class="pill">Weapons &amp; Ships</span>
             <span class="pill">Online Co-op</span>
-            <span class="pill">24 Mods</span>
+            <span class="pill">27 Mods</span>
           </div>
           <div class="cta"><span>LAUNCH HELIOS BREACH</span><span>&rarr;</span></div>
         </div>
@@ -361,6 +361,58 @@
     const c4 = document.getElementById('prev4'), x4 = c4.getContext('2d');
     const c5 = document.getElementById('prev5'), x5 = c5.getContext('2d');
     [c1, c2, c3, c4, c5].forEach(c => { c.width = 480; c.height = 240; });
+
+    // Helios Breach uses the Vanguard and Dart silhouettes from the game.
+    const heliosShapes = [
+      'M10 4.5 L-15.5 18.5 L-11 8.4 L-2 6.8 L-8.4 10.2 L-9.8 13.2 Z',
+      'M-15.5 18.5 L-11 8.4 L-2 6.8 L-10.2 9.4 Z M-1 4.4 L-13.5 7.1 L-10 3.6 Z',
+      'M26 0 L-8 5.3 L-3 0 L-8 -5.3 Z',
+      'M26 0 L-8 5.3 L-3 0 Z',
+      'M-6 0 L-11 3.2 L-15 0 L-11 -3.2 Z',
+      'M-12 5.4 L-11 4.1 L-38 5.4 L-11 6.7 Z',
+      'M25 0 L-18 17 L-11 6 L-5 8 Z',
+      'M18 0 L-4 5 L-12 1 Z'
+    ].map(d => new Path2D(d));
+    function heliosPreview(time) {
+      const draw = (i, color) => { x4.fillStyle = color; x4.fill(heliosShapes[i]); };
+      const g = x4.createRadialGradient(376, 83, 39, 376, 83, 275);
+      g.addColorStop(0, '#ffc479'); g.addColorStop(.02, '#8c504a');
+      g.addColorStop(.23, '#442940'); g.addColorStop(.61, '#131932'); g.addColorStop(1, '#060c1b');
+      x4.fillStyle = g; x4.fillRect(0,0,480,240);
+      for (let i=0; i<64; i++) {
+        x4.fillStyle = i%4 ? '#a4bef87a' : '#fdf2dc';
+        x4.fillRect(480-(i*163+time*(8+i%3*9))%480,(i*i*13+7*i)%240,1+i%2,1);
+      }
+      x4.save();
+      x4.translate(376,83); x4.rotate(-.32);
+      x4.fillStyle = '#fff1b9';
+      x4.beginPath(); x4.moveTo(-193,0); x4.lineTo(-21,-2); x4.lineTo(137,0); x4.lineTo(-21,2); x4.fill();
+      x4.fillStyle = '#090e22'; x4.beginPath(); x4.arc(0,0,39,0,Math.PI*2); x4.fill();
+      for (let i=0;i<3;i++) {
+        x4.rotate(time*(i===1 ? -.5 : .23));
+        x4.lineWidth = i===0 ? 4 : 1; x4.strokeStyle = i===0 ? '#ffc17594' : '#ffa06365';
+        x4.setLineDash([23+i*9,11+i*12,6,21]);
+        x4.beginPath(); x4.arc(0,0,56+i*16,0,Math.PI*2); x4.stroke();
+      }
+      x4.restore();
+      x4.save(); x4.translate(154+Math.cos(time)*15,140+Math.sin(time*1.4)*12);
+      x4.rotate(-.28+.05*Math.sin(time)); x4.scale(3,3);
+      const halo = x4.createRadialGradient(-4,0,1,-4,0,32);
+      halo.addColorStop(0,'#25ffe8a6'); halo.addColorStop(1,'#31eeff00');
+      x4.fillStyle = halo; x4.fillRect(-36,-32,64,64);
+      for (const side of [1,-1]) {
+        x4.save(); x4.scale(1,side); draw(0,'#bafff7'); draw(1,'#32f2e4');
+        x4.translate(-12,0); x4.scale(1+.09*Math.sin(time*27),1); x4.translate(12,0);
+        draw(5,'#62fff5'); x4.restore();
+      }
+      draw(2,'#bafff7'); draw(3,'#32f2e4'); draw(4,'white'); x4.restore();
+      for (let i=0;i<3;i++) {
+        x4.save(); x4.translate(264+i*57+Math.cos(time*1.3+i)*12,194-i*9+Math.sin(time*2+i)*7);
+        x4.rotate(3.49-.14*i); x4.scale(.77-i*.09,.77-i*.09);
+        for (let j=0;j<2;j++) { draw(6,'#ff496b'); draw(7,'#ffefde'); x4.scale(1,-1); }
+        x4.restore();
+      }
+    }
 
     function drawLoop(t) {
       const time = t * 0.001;
@@ -487,43 +539,8 @@
         x3.fillRect(240 + Math.cos(a)*d - 2, 120 + Math.sin(a)*d - 2, 4, 4);
       }
 
-      // Preview 4: HELIOS BREACH (blazing Dyson sun + fractured ring + interceptor + slammer escorts)
-      x4.fillStyle = '#060812';
-      x4.fillRect(0, 0, 480, 240);
-      const g4 = x4.createRadialGradient(330, 125, 10, 330, 125, 180);
-      g4.addColorStop(0, 'rgba(255,165,65,0.55)');
-      g4.addColorStop(0.5, 'rgba(230,75,45,0.18)');
-      g4.addColorStop(1, 'rgba(6,8,18,0)');
-      x4.fillStyle = g4;
-      x4.fillRect(0, 0, 480, 240);
-      x4.save(); x4.translate(335, 125); x4.rotate(-0.32);
-      const sg = x4.createRadialGradient(-24, -26, 4, 0, 0, 68);
-      sg.addColorStop(0, '#fff4cf'); sg.addColorStop(0.4, '#ffb84d'); sg.addColorStop(0.85, '#b83228'); sg.addColorStop(1, '#260b18');
-      x4.fillStyle = sg;
-      x4.beginPath(); x4.arc(0, 0, 62, 0, Math.PI * 2); x4.fill();
-      x4.strokeStyle = 'rgba(255,205,120,0.75)'; x4.lineWidth = 4;
-      x4.beginPath(); x4.ellipse(0, 0, 104, 18, 0, -0.15, Math.PI + 0.15); x4.stroke();
-      x4.strokeStyle = 'rgba(78,242,255,0.7)'; x4.lineWidth = 1.6;
-      x4.beginPath(); x4.ellipse(0, 0, 100, 16, 0, 0.25, Math.PI - 0.25); x4.stroke();
-      x4.restore();
-      const ix = 155 + Math.cos(time * 1.4) * 18, iy = 122 + Math.sin(time * 1.7) * 16;
-      x4.strokeStyle = 'rgba(78,242,255,0.85)'; x4.lineWidth = 2.5;
-      for (let k = -1; k <= 1; k++) {
-        const bx = ix + 24 + ((time * 220 + (k + 1) * 35) % 140);
-        const by = iy + k * 14;
-        x4.beginPath(); x4.moveTo(bx, by); x4.lineTo(bx - 16, by); x4.stroke();
-      }
-      x4.save(); x4.translate(ix, iy);
-      x4.fillStyle = '#f7faff';
-      x4.beginPath(); x4.moveTo(18, 0); x4.lineTo(-10, -12); x4.lineTo(-5, 0); x4.lineTo(-10, 12); x4.closePath(); x4.fill();
-      x4.fillStyle = '#4ef2ff';
-      x4.beginPath(); x4.moveTo(-8, -3); x4.lineTo(-22 - Math.sin(time * 30) * 4, 0); x4.lineTo(-8, 3); x4.closePath(); x4.fill();
-      x4.restore();
-      for (let i = 0; i < 3; i++) {
-        const oa = time * 2.2 + i * (Math.PI * 2 / 3);
-        x4.fillStyle = '#4df5a8';
-        x4.beginPath(); x4.arc(ix + Math.cos(oa) * 38, iy + Math.sin(oa) * 28, 3.2, 0, Math.PI * 2); x4.fill();
-      }
+      // Preview 4: HELIOS BREACH
+      heliosPreview(time);
 
       // Preview 5: RUNECORE INCREMENTAL (glowing rune shrine + light pillars + orbiting Stardust Kitten)
       x5.fillStyle = '#0a0618';
